@@ -1,0 +1,50 @@
+name: GoCNScout Daily Reddit Radar
+
+on:
+  schedule:
+    # 每天北京时间 07:30 自动运行（UTC 23:30）
+    - cron: "30 23 * * *"
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: "Lookback window in hours"
+        required: false
+        default: "48"
+      max:
+        description: "Max Reddit posts to highlight"
+        required: false
+        default: "6"
+
+jobs:
+  reddit-radar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Restore seen Reddit post IDs cache
+        uses: actions/cache@v4
+        with:
+          path: tmp/reddit-radar-seen.json
+          key: reddit-radar-seen-${{ github.run_id }}
+          restore-keys: |
+            reddit-radar-seen-
+
+      - name: Run Reddit radar & push to Feishu
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SERPER_API_KEY: ${{ secrets.SERPER_API_KEY }}
+          APIFY_API_TOKEN: ${{ secrets.APIFY_API_TOKEN }}
+          FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
+          FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+          FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
+          GOCNSCOUT_RADAR_CHAT_ID: ${{ secrets.GOCNSCOUT_RADAR_CHAT_ID }}
+        run: |
+          HOURS="${{ github.event.inputs.hours || '48' }}"
+          MAX="${{ github.event.inputs.max || '6' }}"
+          node scripts/reddit-gocnscout-radar.mjs --hours "$HOURS" --max "$MAX"
