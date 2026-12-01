@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { getCurrentAppUser } from "@/server/auth";
 import { sendTransactionalEmail } from "@/server/email";
+import { detectInquirySpam } from "@/server/inquiries/anti-spam";
 
 const inquirySchema = z.object({
   type: z.string().min(1).max(80),
@@ -45,7 +46,7 @@ function escapeHtml(value: string) {
 }
 
 export async function POST(request: Request) {
-  const limit = rateLimit(`inquiry:${clientIp(request)}`, 5, 10 * 60_000);
+  const limit = rateLimit(`inquiry:${clientIp(request)}`, 3, 15 * 60_000);
   if (!limit.ok) {
     return NextResponse.json(
       { error: "Too many submissions. Please try again later." },
@@ -57,12 +58,7 @@ export async function POST(request: Request) {
   const entries = Object.fromEntries(form.entries());
   const redirectTo = safeRedirectPath(typeof entries.redirectTo === "string" ? entries.redirectTo : undefined);
 
-  // 蜜罐字段:真人看不到该输入框,机器人通常会自动填写
   const wantsJson = request.headers.get("accept")?.includes("application/json");
-  if (typeof entries.website === "string" && entries.website.trim() !== "") {
-    if (wantsJson) return NextResponse.json({ ok: true });
-    return NextResponse.redirect(buildSubmittedRedirectUrl(redirectTo, request), 303);
-  }
 
   const parsedResult = inquirySchema.safeParse(entries);
   if (!parsedResult.success) {
@@ -72,6 +68,24 @@ export async function POST(request: Request) {
     throw parsedResult.error;
   }
   const parsed = parsedResult.data;
+
+  // 多层静默防垃圾拦截：双蜜罐 + JS 渲染耗时校验 + 已知机器人特征过滤
+  // 命中时返回 200/303 假成功，不入库也不发邮件，避免机器人察觉或重试
+  const spamCheck = detectInquirySpam({
+    website: typeof entries.website === "string" ? entries.website : undefined,
+    fax_number: typeof entries.fax_number === "string" ? entries.fax_number : undefined,
+    _renderedAt: typeof entries._renderedAt === "string" ? entries._renderedAt : undefined,
+    _jsToken: typeof entries._jsToken === "string" ? entries._jsToken : undefined,
+    name: parsed.name,
+    email: parsed.email,
+    companyName: parsed.companyName,
+    message: parsed.message,
+  });
+  if (spamCheck.isSpam) {
+    console.warn(`[inquiries] Silently dropped spam (${spamCheck.reason}) from ${clientIp(request)}`);
+    if (wantsJson) return NextResponse.json({ ok: true });
+    return NextResponse.redirect(buildSubmittedRedirectUrl(redirectTo, request), 303);
+  }
   const user = await getCurrentAppUser().catch(() => null);
 
   await prisma.inquiry.create({

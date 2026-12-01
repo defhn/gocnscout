@@ -1,5 +1,6 @@
 import { Breadcrumbs } from "@/components/layout/breadcrumb";
 import { FaqSection } from "@/components/marketing/faq-section";
+import { AntiSpamFields } from "@/components/forms/anti-spam-fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
@@ -43,6 +44,7 @@ export default function CustomShortlistPage() {
             <form action="/api/inquiries" method="post" className="mt-4 grid gap-3">
               <input type="hidden" name="type" value="CUSTOM_SHORTLIST" />
               <input type="hidden" name="redirectTo" value="/custom-shortlist" />
+              <AntiSpamFields />
               <Input name="name" placeholder="Your name" required />
               <Input name="email" type="email" placeholder="Work email" required />
               <Input name="companyName" placeholder="Company name" />

@@ -1,6 +1,7 @@
 import { Mail, CheckCircle2, Clock, Award } from "lucide-react";
 import { Breadcrumbs } from "@/components/layout/breadcrumb";
 import { FaqSection } from "@/components/marketing/faq-section";
+import { AntiSpamFields } from "@/components/forms/anti-spam-fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
@@ -96,6 +97,7 @@ export default function ContactPage() {
             <CardContent className="p-6">
               <form action="/api/inquiries" method="post" className="grid gap-4">
                 <input type="hidden" name="redirectTo" value="/contact" />
+                <AntiSpamFields />
 
                 <div className="grid gap-1">
                   <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Inquiry Department</label>

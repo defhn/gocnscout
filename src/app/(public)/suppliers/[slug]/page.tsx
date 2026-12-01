@@ -12,6 +12,7 @@ import {
   MessageCircle,
   ShieldCheck,
 } from "lucide-react";
+import { AntiSpamFields } from "@/components/forms/anti-spam-fields";
 import { Breadcrumbs } from "@/components/layout/breadcrumb";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -363,6 +364,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ slug:
           <form action="/api/inquiries" method="post" className="grid gap-3">
             <input type="hidden" name="type" value="SUPPLIER_ALTERNATIVES" />
             <input type="hidden" name="redirectTo" value={`/suppliers/${supplier.slug}`} />
+            <AntiSpamFields />
             <Input name="name" placeholder="Your name" required />
             <Input name="email" type="email" placeholder="Work email" required />
             <Input name="companyName" placeholder="Company name" />

@@ -1,6 +1,7 @@
 import { Check, FileText, Settings, Calendar, Database } from "lucide-react";
 import { Breadcrumbs } from "@/components/layout/breadcrumb";
 import { FaqSection } from "@/components/marketing/faq-section";
+import { AntiSpamFields } from "@/components/forms/anti-spam-fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
@@ -98,6 +99,7 @@ export default function DataLicensePage() {
               <form action="/api/inquiries" method="post" className="grid gap-4 text-slate-900">
                 <input type="hidden" name="type" value="DATA_LICENSE" />
                 <input type="hidden" name="redirectTo" value="/data-license" />
+                <AntiSpamFields />
                 
                 <Input name="name" placeholder="Your Full Name" required className="bg-slate-900/50 border-slate-800 text-white placeholder-slate-500 focus:border-teal-500 focus:bg-slate-900 h-10 rounded-xl text-xs" />
                 <Input name="email" type="email" placeholder="Corporate Sourcing Email" required className="bg-slate-900/50 border-slate-800 text-white placeholder-slate-500 focus:border-teal-500 focus:bg-slate-900 h-10 rounded-xl text-xs" />

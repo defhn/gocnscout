@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, Lock, MessageCircle, ShieldCheck } from "lucide-react";
+import { AntiSpamFields } from "@/components/forms/anti-spam-fields";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { WHATSAPP_URL } from "@/config/community";
@@ -149,13 +150,7 @@ export function InquiryRequestForm({
           />
         </label>
 
-        {/* Honeypot field */}
-        <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
-          <label>
-            Website
-            <input type="text" name="website" tabIndex={-1} autoComplete="off" />
-          </label>
-        </div>
+        <AntiSpamFields />
 
         <Button
           type="submit"
