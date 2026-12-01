@@ -1,10 +1,12 @@
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
+import { getDiyTemplate } from "@/config/templates";
 import { requireEnv } from "@/lib/env";
 import { prisma } from "@/lib/db";
 import { markManualReviewPaid } from "@/server/manual-review/repository";
 import { stripe } from "@/server/stripe";
+import { ensureTemplateUpgradePromoCode } from "@/server/templates/credit";
 
 export async function POST(request: Request) {
   const body = await request.text();
@@ -46,6 +48,18 @@ export async function POST(request: Request) {
         checkoutSessionId: session.id,
         paymentIntent: typeof session.payment_intent === "string" ? session.payment_intent : undefined,
       });
+    }
+
+    if (session.metadata?.kind === "DIY_TEMPLATE" && session.payment_status === "paid") {
+      const templateProduct = getDiyTemplate(session.metadata?.templateCode || "");
+      if (templateProduct) {
+        await ensureTemplateUpgradePromoCode({
+          sessionId: session.id,
+          templateCode: templateProduct.code,
+          amountUsdCents: session.amount_total || templateProduct.amountUsdCents,
+          createdUnix: session.created || Math.floor(Date.now() / 1000),
+        });
+      }
     }
   }
 

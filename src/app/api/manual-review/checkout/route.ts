@@ -4,12 +4,14 @@ import { absoluteUrl } from "@/lib/utils";
 import { normalizeAnalysisUrl } from "@/server/analysis/contract";
 import { createManualReviewCheckoutRequest, attachCheckoutSession } from "@/server/manual-review/repository";
 import { stripe } from "@/server/stripe";
+import { resolveActiveTemplatePromoCode } from "@/server/templates/credit";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const packageCode = url.searchParams.get("package") || "";
   const rawSupplierUrl = url.searchParams.get("supplierUrl") || "";
   const analysisId = url.searchParams.get("analysisId");
+  const rawCreditCode = url.searchParams.get("creditCode");
 
   let pkg;
   try {
@@ -32,14 +34,20 @@ export async function GET(request: Request) {
     amountUsdCents: pkg.amountUsdCents,
   });
 
+  const activePromo = await resolveActiveTemplatePromoCode(rawCreditCode);
+
   const session = await stripe().checkout.sessions.create({
     mode: "payment",
+    ...(activePromo
+      ? { discounts: [{ promotion_code: activePromo.promotionCodeId }] }
+      : { allow_promotion_codes: true }),
     success_url: absoluteUrl(`/manual-review/${review.id}?checkout=success&session_id={CHECKOUT_SESSION_ID}`),
     cancel_url: analysisId ? absoluteUrl(`/supplier-check/${analysisId}?checkout=canceled`) : absoluteUrl("/pricing?checkout=canceled"),
     metadata: {
       manualReviewId: review.id,
       manualReviewPackage: pkg.code,
       analysisId: analysisId || "",
+      ...(activePromo ? { templateCreditCode: activePromo.code } : {}),
     },
     line_items: [
       {

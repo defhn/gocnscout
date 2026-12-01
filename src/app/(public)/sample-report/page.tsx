@@ -516,6 +516,9 @@ export default function SampleReportPage() {
             <ButtonLink href="/pricing" variant="outline">
               Compare $149 vs $249 Plans
             </ButtonLink>
+            <ButtonLink href="/templates" variant="outline">
+              DIY Vetting Templates ($19–$49)
+            </ButtonLink>
           </div>
         </div>
       </section>

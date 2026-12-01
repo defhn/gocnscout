@@ -221,11 +221,15 @@ export function HumanVerificationPackages({
       </div>
 
       <p className="mt-5 text-center text-xs text-slate-500">
-        Need a licensed dataset for internal procurement or supply-chain systems?{" "}
-        <Link href="/data-license" className="font-semibold text-teal-700 underline hover:text-teal-800">
+        On a tighter budget before ordering a human check?{" "}
+        <Link href="/templates" className="font-semibold text-teal-700 underline hover:text-teal-800">
+          Start with our $19–$49 DIY Vetting Templates
+        </Link>{" "}
+        (100% auto-credited toward any human review within 14 days) · Or explore our{" "}
+        <Link href="/data-license" className="font-semibold text-slate-700 underline hover:text-slate-900">
           Enterprise Data License
         </Link>{" "}
-        starts at {formatUsd(STRIPE_CATALOG.dataLicenseAnnualUsdCents)} per year.
+        ({formatUsd(STRIPE_CATALOG.dataLicenseAnnualUsdCents)}/yr).
       </p>
     </div>
   );

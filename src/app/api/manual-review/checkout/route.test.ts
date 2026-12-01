@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "./route";
 
-const { createCheckoutRequest, stripeCreate } = vi.hoisted(() => ({
+const { createCheckoutRequest, stripeCreate, promoList } = vi.hoisted(() => ({
   createCheckoutRequest: vi.fn(),
   stripeCreate: vi.fn(),
+  promoList: vi.fn(),
 }));
 
 vi.mock("@/server/manual-review/repository", () => ({
@@ -18,6 +19,9 @@ vi.mock("@/server/stripe", () => ({
         create: stripeCreate,
       },
     },
+    promotionCodes: {
+      list: promoList,
+    },
   }),
 }));
 
@@ -25,11 +29,13 @@ describe("manual review checkout", () => {
   beforeEach(() => {
     createCheckoutRequest.mockReset();
     stripeCreate.mockReset();
+    promoList.mockReset();
     createCheckoutRequest.mockResolvedValue({ id: "review_123" });
     stripeCreate.mockResolvedValue({ id: "cs_123", url: "https://checkout.stripe.test/session" });
+    promoList.mockResolvedValue({ data: [] });
   });
 
-  it("creates a checkout session for a valid manual package", async () => {
+  it("creates a checkout session for a valid manual package with promotion codes enabled", async () => {
     const response = await GET(
       new Request(
         "http://localhost/api/manual-review/checkout?package=DECISION_SINGLE&supplierUrl=https%3A%2F%2Fnewo.m.en.alibaba.com&analysisId=analysis_123",
@@ -46,7 +52,41 @@ describe("manual review checkout", () => {
         amountUsdCents: 24900,
       }),
     );
-    expect(stripeCreate).toHaveBeenCalledWith(expect.objectContaining({ mode: "payment" }));
+    expect(stripeCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ mode: "payment", allow_promotion_codes: true }),
+    );
+  });
+
+  it("auto-applies an active 14-day template credit promotion code when provided", async () => {
+    promoList.mockResolvedValueOnce({
+      data: [
+        {
+          id: "promo_test_123",
+          code: "GCS-14D-AB12CD",
+          active: true,
+          expires_at: Math.floor(Date.now() / 1000) + 86400,
+          max_redemptions: 1,
+          times_redeemed: 0,
+        },
+      ],
+    });
+
+    const response = await GET(
+      new Request(
+        "http://localhost/api/manual-review/checkout?package=DECISION_SINGLE&creditCode=GCS-14D-AB12CD",
+      ),
+    );
+
+    expect(response.status).toBe(307);
+    expect(stripeCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mode: "payment",
+        discounts: [{ promotion_code: "promo_test_123" }],
+        metadata: expect.objectContaining({
+          templateCreditCode: "GCS-14D-AB12CD",
+        }),
+      }),
+    );
   });
 
   it("rejects unknown packages", async () => {

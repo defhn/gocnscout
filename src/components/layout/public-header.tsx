@@ -38,6 +38,9 @@ export function PublicHeader() {
           <Link href="/pricing" className={NAV_LINK}>
             Pricing
           </Link>
+          <Link href="/templates" className={NAV_LINK}>
+            DIY Templates
+          </Link>
 
           {/* 非一级页面使用 Dropdown 下拉收纳 */}
           <div className="group relative py-4">
