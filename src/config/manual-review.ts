@@ -11,11 +11,75 @@ export type ManualReviewPackage = {
   features: string[];
 };
 
+export type QuickCheckPackageCode = "BASIC_IDENTITY_39" | "RISK_SCREENING_89";
+
+export type QuickCheckPackage = {
+  code: QuickCheckPackageCode;
+  name: string;
+  shortName: string;
+  tagline: string;
+  amountUsdCents: number;
+  supplierSlots: 1;
+  delivery: string;
+  pdfPages: string;
+  description: string;
+  features: string[];
+};
+
 export type ManualReviewComparisonRow = {
   feature: string;
+  basic39: string;
+  risk89: string;
   identity: string;
   decision: string;
 };
+
+const BASIC_IDENTITY_39_FEATURES = [
+  "Official Chinese Business Registry confirmation (public registry data, not a scanned license copy): exact Chinese legal entity name, 18-digit Unified Social Credit Code (USCC), and English/Chinese registered address",
+  "Core corporate profile: legal representative, registered capital, establishment date, current operating status (active / deregistration / revoked), and official business scope (manufacturer vs. trading company keywords)",
+  "Source & verification date: official Chinese registry query date and concise 1-2 page English PDF confirmation",
+];
+
+const RISK_SCREENING_89_FEATURES = [
+  "Everything in Basic Identity Check ($39)",
+  "Shareholder & change history: current shareholders/equity split plus historical legal representative and shareholder change records",
+  "Court litigation & credit risk screen: public court lawsuit records (plaintiff vs. defendant summary), active/historical court enforcement orders (被执行人), and dishonest judgment debtor records (失信被执行人)",
+  "Regulatory & compliance flags: administrative penalties and official business abnormality records (经营异常)",
+  "Structured 5-8 page English PDF Risk Screening Report with plain-English risk summary and follow-up questions before paying a deposit",
+];
+
+export const QUICK_CHECK_PACKAGES: QuickCheckPackage[] = [
+  {
+    code: "BASIC_IDENTITY_39",
+    name: "Basic Identity Check",
+    shortName: "Basic Identity ($39)",
+    tagline: "Know Who You Are Doing Business With",
+    amountUsdCents: 3900,
+    supplierSlots: 1,
+    delivery: "Delivered within 12-24 hours",
+    pdfPages: "1-2 page PDF",
+    description:
+      "Fast official Chinese registry identity confirmation (exact Chinese name, USCC, registered address, legal rep, status, and business scope) for one supplier.",
+    features: BASIC_IDENTITY_39_FEATURES,
+  },
+  {
+    code: "RISK_SCREENING_89",
+    name: "Supplier Risk Screening",
+    shortName: "Risk Screening ($89)",
+    tagline: "Check the Risks Before You Pay",
+    amountUsdCents: 8900,
+    supplierSlots: 1,
+    delivery: "Delivered within 24 hours",
+    pdfPages: "5-8 page PDF",
+    description:
+      "Pre-deposit Chinese public risk screening covering lawsuits, court enforcements, dishonest debtor status, shareholder changes, penalties, and abnormalities for one supplier.",
+    features: RISK_SCREENING_89_FEATURES,
+  },
+];
+
+export function getQuickCheckPackage(code: string): QuickCheckPackage | null {
+  return QUICK_CHECK_PACKAGES.find((item) => item.code === code) ?? null;
+}
 
 const IDENTITY_CHECK_FEATURES = [
   "Company identity check (public registry data, not a scanned license copy): company name / legal entity name, registration number / unified social credit code, registered address (text), legal representative, registered capital (and paid-in capital when disclosed), establishment date / establishment year, registration status / business status (including deregistration / simplified cancellation notices), business scope, and import/export-related fields when available",
@@ -91,17 +155,24 @@ export const SINGLE_SUPPLIER_MANUAL_REVIEW_PACKAGES = MANUAL_REVIEW_PACKAGES.fil
 export const MANUAL_REVIEW_COMPARISON_ROWS: ManualReviewComparisonRow[] = [
   {
     feature: "Best for",
-    identity: "Basic identity verification, deregistration flags, and obvious-risk screening before first contact.",
-    decision: "Deep buyer decision support before samples, negotiation, or paying a deposit.",
+    basic39: "Confirming a supplier is a real registered Chinese company, checking Chinese address & factory vs. trading scope before first quote.",
+    risk89: "Pre-deposit risk screening ($2k–$15k orders): checking lawsuits, court debt, dishonest debtor flags, and shareholder changes before wiring funds.",
+    identity: "Factory & online-footprint audit: cross-checking Alibaba/website claims against official registry, contact details, and public risk signals.",
+    decision: "Deep buyer decision support ($15k+ or custom OEM orders) before tooling fees, large deposits, or long-term supply agreements.",
   },
   {
     feature: "Company identity fields",
+    basic39:
+      "Exact Chinese legal name, 18-digit USCC, registered address (EN/CN), legal representative, registered capital, establishment date, operating status, and business scope.",
+    risk89: "Included (all Basic Identity fields + source query date).",
     identity:
-      "Company name, registration number / unified social credit code, registered address text, legal representative, registered/paid-in capital, establishment date, active/deregistration status, business scope, import/export fields when available.",
-    decision: "Included, plus full interpretation against buyer risk and manufacturer vs trader positioning.",
+      "Included, plus paid-in capital (when disclosed), deregistration / simplified cancellation notices, and import/export registration fields when available.",
+    decision: "Included, plus full interpretation against buyer risk and manufacturer vs. trader positioning.",
   },
   {
     feature: "Alibaba / website consistency",
+    basic39: "Not included.",
+    risk89: "Not included.",
     identity:
       "When a website or B2B store link is provided/public: store name, company name, address, contact details, product category, and business-scope fit (noting clearly if no official site exists).",
     decision:
@@ -109,6 +180,9 @@ export const MANUAL_REVIEW_COMPARISON_ROWS: ManualReviewComparisonRow[] = [
   },
   {
     feature: "Basic risk screen",
+    basic39: "Operating status only (active / deregistered / revoked).",
+    risk89:
+      "Court lawsuits (plaintiff vs. defendant), court enforcement / dishonest debtor records, administrative penalties, and business abnormality records.",
     identity:
       "Business abnormality, serious violation, deregistration notices, dishonest debtor / enforcement records, administrative penalty, and obvious litigation-risk signals.",
     decision:
@@ -116,39 +190,51 @@ export const MANUAL_REVIEW_COMPARISON_ROWS: ManualReviewComparisonRow[] = [
   },
   {
     feature: "Ownership and control",
+    basic39: "Not included.",
+    risk89: "Current shareholders/equity split and historical legal representative / shareholder change records.",
     identity: "Not included beyond basic public identity fields.",
     decision:
       "Shareholder structure, group / subsidiary / branch signals, related entities sharing phone/email (entity-mixing risk), and historical shareholder / representative / capital / address changes.",
   },
   {
     feature: "Legal and operating-risk interpretation",
-    identity: "Basic obvious-risk screen only.",
+    basic39: "Not included.",
+    risk89: "Concise commercial risk summary explaining lawsuit volume, enforcement flags, and key questions to ask before deposit.",
+    identity: "Basic obvious-risk screen & initial human confidence verdict.",
     decision:
       "Litigation types (plaintiff vs defendant), hearing trends, current & historical enforcement / dishonest debtor risk, administrative penalties, chattel mortgages, guarantees, equity pledge, labor arbitrations, and deregistration flags.",
   },
   {
     feature: "Operating capability",
-    identity: "Basic public footprint only.",
+    basic39: "Not included.",
+    risk89: "Not included.",
+    identity: "Public website reachability, ICP owner match, and basic public footprint.",
     decision:
       "Domestic Chinese public certificates & valid/revoked/expired status (ISO / customs), administrative licenses, tax/environmental/customs credit ratings, recruitment activity, insured employee count, and scale signals.",
   },
   {
     feature: "IP and brand signals",
+    basic39: "Not included.",
+    risk89: "Not included.",
     identity: "Not included as a deep review.",
     decision:
       "Trademarks (valid vs invalid), patents (active vs terminated for unpaid annuity), software copyrights, website ICP filings, standards information, and whether IP signals support product claims.",
   },
   {
     feature: "Social / content platforms",
+    basic39: "Not included.",
+    risk89: "Not included.",
     identity: "Not included.",
     decision: "Xiaohongshu, Douyin, and Zhihu public signals checked manually when available.",
   },
   {
     feature: "Buyer decision output",
+    basic39: "1-2 page English PDF Identity Confirmation (delivered in 12-24 hours).",
+    risk89: "5-8 page English PDF Risk Screening Report with plain-English risk summary & pre-deposit questions (24 hours).",
     identity:
-      "Initial confidence, main risk points, and documents to request from the supplier (business license scan, bank proof, overseas test reports).",
+      "9-page English PDF report with initial confidence, main risk points, and documents to request from the supplier (24-48 hours).",
     decision:
-      "Contact / request sample / pause recommendation, tailored RFQ questions, supplier document request list, and payment-before-order risk notes.",
+      "14-page English PDF report with contact / request sample / pause recommendation, tailored RFQ questions, supplier document request list, and payment-before-order risk notes (24-48 hours).",
   },
 ];
 

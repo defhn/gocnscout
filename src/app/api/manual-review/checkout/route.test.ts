@@ -89,6 +89,26 @@ describe("manual review checkout", () => {
     );
   });
 
+  it("creates a dynamic Stripe checkout session directly for $39 and $89 quick-check tiers", async () => {
+    const response = await GET(
+      new Request("http://localhost/api/manual-review/checkout?package=RISK_SCREENING_89"),
+    );
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("https://checkout.stripe.test/session");
+    expect(createCheckoutRequest).not.toHaveBeenCalled();
+    expect(stripeCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mode: "payment",
+        allow_promotion_codes: true,
+        metadata: expect.objectContaining({
+          kind: "QUICK_CHECK",
+          quickPackageCode: "RISK_SCREENING_89",
+        }),
+      }),
+    );
+  });
+
   it("rejects unknown packages", async () => {
     const response = await GET(new Request("http://localhost/api/manual-review/checkout?package=NOPE"));
     expect(response.status).toBe(400);

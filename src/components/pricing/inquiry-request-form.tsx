@@ -14,9 +14,11 @@ export type ServiceOptionItem = {
 };
 
 export const INQUIRY_SERVICE_OPTIONS: ServiceOptionItem[] = [
-  { value: "HUMAN_REVIEW_DECISION_SINGLE", query: "DECISION_SINGLE", label: "Buyer Decision Review (from $249 · Recommended)" },
-  { value: "HUMAN_REVIEW_IDENTITY_SINGLE", query: "IDENTITY_SINGLE", label: "Supplier Identity Check (from $149)" },
-  { value: "HUMAN_REVIEW_DECISION_BUNDLE", query: "DECISION_BUNDLE", label: "Buyer Decision Review - 3 Suppliers (from $499)" },
+  { value: "HUMAN_REVIEW_BASIC_IDENTITY_39", query: "BASIC_IDENTITY_39", label: "Basic Identity Check ($39 · 12–24h)" },
+  { value: "HUMAN_REVIEW_RISK_SCREENING_89", query: "RISK_SCREENING_89", label: "Supplier Risk Screening ($89 · Most Popular)" },
+  { value: "HUMAN_REVIEW_IDENTITY_SINGLE", query: "IDENTITY_SINGLE", label: "Factory & Footprint Audit ($149)" },
+  { value: "HUMAN_REVIEW_DECISION_SINGLE", query: "DECISION_SINGLE", label: "Deep Buyer Decision Review ($249)" },
+  { value: "HUMAN_REVIEW_DECISION_BUNDLE", query: "DECISION_BUNDLE", label: "Buyer Decision Review - 3 Suppliers ($499)" },
   { value: "DATA_LICENSE", query: "DATA_LICENSE", label: "Enterprise Data License ($6,000/yr)" },
   { value: "OTHER_RESEARCH", query: "OTHER", label: "Something else / Not sure which tier" },
 ];

@@ -67,6 +67,7 @@ export default async function TemplateSuccessPage({
 
   const creditCode = creditGrant?.code || buildTemplateCreditCode(sessionId);
   const creditAmountCents = paidCents || product.amountUsdCents;
+  const risk89NetCents = Math.max(0, 8900 - creditAmountCents);
   const identityNetCents = Math.max(0, 14900 - creditAmountCents);
   const decisionNetCents = Math.max(0, 24900 - creditAmountCents);
   const expiresLabel = creditGrant?.expiresAtUnix
@@ -134,24 +135,30 @@ export default async function TemplateSuccessPage({
             <div>
               <div className="text-2xl font-black tracking-wider text-white font-mono">{creditCode}</div>
               <p className="mt-1 text-xs text-slate-300">
-                Automatically deducts <strong>{formatUsd(creditAmountCents)}</strong> at Stripe Checkout on any $149
-                Identity Check, $249 Buyer Decision Review, or $499 3-Supplier Bundle (single-use, valid for{" "}
+                Automatically deducts <strong>{formatUsd(creditAmountCents)}</strong> at Stripe Checkout on any $89
+                Risk Screening, $149 Footprint Audit, $249 Buyer Decision Review, or $499 Bundle (single-use, valid for{" "}
                 {TEMPLATE_CREDIT_WINDOW_DAYS} days).
               </p>
             </div>
 
-            <div className="grid gap-2.5 sm:grid-cols-2 pt-1">
+            <div className="grid gap-2.5 sm:grid-cols-3 pt-1">
+              <a
+                href={`/api/manual-review/checkout?package=RISK_SCREENING_89&creditCode=${encodeURIComponent(creditCode)}`}
+                className="inline-flex h-11 items-center justify-center gap-1 rounded-xl bg-teal-500 px-3 text-xs font-extrabold !text-slate-950 hover:bg-teal-400 transition-colors"
+              >
+                $89 Risk Check ({formatUsd(risk89NetCents)}) <ArrowRight className="h-3.5 w-3.5" />
+              </a>
               <a
                 href={`/api/manual-review/checkout?package=IDENTITY_SINGLE&creditCode=${encodeURIComponent(creditCode)}`}
-                className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-teal-500 px-4 text-xs font-extrabold !text-slate-950 hover:bg-teal-400 transition-colors"
+                className="inline-flex h-11 items-center justify-center gap-1 rounded-xl border border-teal-400/50 bg-slate-900 px-3 text-xs font-extrabold !text-white hover:bg-slate-800 transition-colors"
               >
-                Upgrade to Identity Check ({formatUsd(identityNetCents)}) <ArrowRight className="h-3.5 w-3.5" />
+                $149 Audit ({formatUsd(identityNetCents)}) <ArrowRight className="h-3.5 w-3.5" />
               </a>
               <a
                 href={`/api/manual-review/checkout?package=DECISION_SINGLE&creditCode=${encodeURIComponent(creditCode)}`}
-                className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-teal-400/50 bg-slate-900 px-4 text-xs font-extrabold !text-white hover:bg-slate-800 transition-colors"
+                className="inline-flex h-11 items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-3 text-xs font-extrabold !text-white hover:bg-slate-800 transition-colors"
               >
-                Upgrade to Decision Review ({formatUsd(decisionNetCents)}) <ArrowRight className="h-3.5 w-3.5" />
+                $249 Decision ({formatUsd(decisionNetCents)}) <ArrowRight className="h-3.5 w-3.5" />
               </a>
             </div>
 

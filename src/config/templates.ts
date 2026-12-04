@@ -23,7 +23,7 @@ export interface DiyTemplateProduct {
 }
 
 export const TEMPLATE_CREDIT_WINDOW_DAYS = 14;
-export const TEMPLATE_CREDIT_MIN_ORDER_CENTS = 14900;
+export const TEMPLATE_CREDIT_MIN_ORDER_CENTS = 8900;
 
 export const DIY_TEMPLATES: Record<TemplateCode, DiyTemplateProduct> = {
   LANDED_COST_RFQ: {
