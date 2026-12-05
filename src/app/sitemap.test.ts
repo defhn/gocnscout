@@ -16,16 +16,22 @@ describe("sitemap", () => {
     db.industryPage.findMany.mockResolvedValue([{ slug: "toys", updatedAt }]);
     db.productKeywordPage.findMany.mockResolvedValue([{ slug: "dolls", updatedAt }]);
     db.cityPage.findMany.mockResolvedValue([
-      { slug: "city-a", city: "Shared", province: "A", updatedAt },
-      { slug: "city-b", city: "Shared", province: "B", updatedAt },
+      { slug: "city-a", city: "Shared", province: "A", supplierCount: 50, updatedAt },
+      { slug: "city-b", city: "Shared", province: "B", supplierCount: 80, updatedAt },
     ]);
-    db.supplier.groupBy.mockResolvedValue([{ city: "Shared", province: "B", industrySlug: "toys" }]);
+    db.supplier.groupBy.mockResolvedValue([
+      { city: "Shared", province: "B", industrySlug: "toys", _count: { id: 25 } },
+      { city: "Shared", province: "B", industrySlug: "thin-niche", _count: { id: 3 } },
+    ]);
   });
 
-  it("includes public listings and maps city-industry pages to the right province", async () => {
-    const urls = (await sitemap()).map((entry) => new URL(entry.url).pathname);
+  it("prioritizes core service/industry pages and excludes thin city-industry clusters (<15 suppliers)", async () => {
+    const entries = await sitemap();
+    const urls = entries.map((entry) => new URL(entry.url).pathname);
     expect(dynamic).toBe("force-dynamic");
+    expect(urls.slice(0, 4)).toEqual(["/", "/pricing", "/templates", "/sample-report"]);
     expect(urls).toEqual(expect.arrayContaining(["/industries/toys", "/products/dolls", "/cities/city-a", "/cities/city-b", "/cities/city-b/toys"]));
+    expect(urls).not.toContain("/cities/city-b/thin-niche");
     expect(urls).not.toContain("/cities/city-a/toys");
     expect(urls).not.toContain("/blog");
     expect(urls).not.toContain("/custom-shortlist");

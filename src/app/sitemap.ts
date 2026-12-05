@@ -4,66 +4,112 @@ import { absoluteUrl } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
+const MIN_CLUSTER_SUPPLIERS = 15;
+
 async function getSitemapData() {
   const [industries, products, cities] = await Promise.all([
     prisma.industryPage.findMany({ where: { isIndexable: true }, select: { slug: true, updatedAt: true } }),
     prisma.productKeywordPage.findMany({ where: { isIndexable: true }, select: { slug: true, updatedAt: true } }),
-    prisma.cityPage.findMany({ where: { isIndexable: true }, select: { slug: true, city: true, province: true, updatedAt: true } }),
+    prisma.cityPage.findMany({
+      where: { isIndexable: true },
+      select: { slug: true, city: true, province: true, supplierCount: true, updatedAt: true },
+    }),
   ]);
 
-  const cityIndustryGroups = cities.length > 0 ? await prisma.supplier.groupBy({
-    by: ["city", "province", "industrySlug"],
-    where: {
-      isPublished: true,
-      city: { in: cities.map((city) => city.city) },
-      industrySlug: { not: null },
-    },
-  }) : [];
+  const cityIndustryGroups =
+    cities.length > 0
+      ? await prisma.supplier.groupBy({
+          by: ["city", "province", "industrySlug"],
+          where: {
+            isPublished: true,
+            city: { in: cities.map((city) => city.city) },
+            industrySlug: { not: null },
+          },
+          _count: { id: true },
+          orderBy: { _count: { id: "desc" } },
+          take: 150,
+        })
+      : [];
 
   return { industries, products, cities, cityIndustryGroups };
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const staticRoutes = [
-    "",
-    "/database",
-    "/industries",
-    "/products",
-    "/cities",
-    "/pricing",
-    "/templates",
-    "/sample-report",
-    "/sitemap",
-    "/data-license",
-    "/contact",
-    "/methodology",
-    "/data-policy",
-    "/about",
-    "/china-exporter-database",
-    "/legal/terms",
-    "/legal/privacy",
-    "/legal/refund-policy",
-    "/legal/acceptable-use",
+  // Tier 1: Core commercial & conversion pages first for maximum crawl priority
+  const primaryConversionRoutes: Array<{ path: string; priority: number; changeFrequency: "daily" | "weekly" | "monthly" }> = [
+    { path: "", priority: 1.0, changeFrequency: "weekly" },
+    { path: "/pricing", priority: 0.95, changeFrequency: "weekly" },
+    { path: "/templates", priority: 0.95, changeFrequency: "weekly" },
+    { path: "/sample-report", priority: 0.9, changeFrequency: "weekly" },
+    { path: "/database", priority: 0.9, changeFrequency: "weekly" },
+    { path: "/industries", priority: 0.85, changeFrequency: "weekly" },
+    { path: "/cities", priority: 0.85, changeFrequency: "weekly" },
+    { path: "/products", priority: 0.85, changeFrequency: "weekly" },
+    { path: "/china-exporter-database", priority: 0.85, changeFrequency: "weekly" },
+    { path: "/data-license", priority: 0.8, changeFrequency: "monthly" },
   ];
+
+  // Tier 2: Trust, E-E-A-T, and legal support pages
+  const trustAndInfoRoutes: Array<{ path: string; priority: number; changeFrequency: "monthly" }> = [
+    { path: "/methodology", priority: 0.7, changeFrequency: "monthly" },
+    { path: "/about", priority: 0.7, changeFrequency: "monthly" },
+    { path: "/contact", priority: 0.7, changeFrequency: "monthly" },
+    { path: "/data-policy", priority: 0.6, changeFrequency: "monthly" },
+    { path: "/sitemap", priority: 0.5, changeFrequency: "monthly" },
+    { path: "/legal/terms", priority: 0.3, changeFrequency: "monthly" },
+    { path: "/legal/privacy", priority: 0.3, changeFrequency: "monthly" },
+    { path: "/legal/refund-policy", priority: 0.3, changeFrequency: "monthly" },
+    { path: "/legal/acceptable-use", priority: 0.3, changeFrequency: "monthly" },
+  ];
+
   const { industries, products, cities, cityIndustryGroups } = await getSitemapData();
 
   const cityByKey = new Map(cities.map((city) => [`${city.province}::${city.city}`, city]));
-  const cityIndustryRoutes: { url: string; lastModified?: Date }[] = [];
+  const cityIndustryRoutes: MetadataRoute.Sitemap = [];
   for (const item of cityIndustryGroups) {
+    const clusterCount = item._count?.id ?? 0;
+    if (clusterCount < MIN_CLUSTER_SUPPLIERS) continue;
+
     const matchedCity = item.province ? cityByKey.get(`${item.province}::${item.city}`) : undefined;
     if (matchedCity && item.industrySlug) {
       cityIndustryRoutes.push({
         url: absoluteUrl(`/cities/${matchedCity.slug}/${item.industrySlug}`),
         lastModified: matchedCity.updatedAt || undefined,
+        changeFrequency: "monthly",
+        priority: 0.65,
       });
     }
   }
 
   return [
-    ...staticRoutes.map((route) => ({ url: absoluteUrl(route || "/") })),
-    ...industries.map((item) => ({ url: absoluteUrl(`/industries/${item.slug}`), lastModified: item.updatedAt })),
-    ...products.map((item) => ({ url: absoluteUrl(`/products/${item.slug}`), lastModified: item.updatedAt })),
-    ...cities.map((item) => ({ url: absoluteUrl(`/cities/${item.slug}`), lastModified: item.updatedAt })),
+    ...primaryConversionRoutes.map((item) => ({
+      url: absoluteUrl(item.path || "/"),
+      changeFrequency: item.changeFrequency,
+      priority: item.priority,
+    })),
+    ...industries.map((item) => ({
+      url: absoluteUrl(`/industries/${item.slug}`),
+      lastModified: item.updatedAt,
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    })),
+    ...products.map((item) => ({
+      url: absoluteUrl(`/products/${item.slug}`),
+      lastModified: item.updatedAt,
+      changeFrequency: "weekly" as const,
+      priority: 0.75,
+    })),
+    ...cities.map((item) => ({
+      url: absoluteUrl(`/cities/${item.slug}`),
+      lastModified: item.updatedAt,
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    })),
     ...cityIndustryRoutes,
+    ...trustAndInfoRoutes.map((item) => ({
+      url: absoluteUrl(item.path),
+      changeFrequency: item.changeFrequency,
+      priority: item.priority,
+    })),
   ];
 }

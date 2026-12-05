@@ -63,6 +63,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }) 
     title: `${data.industryName} Manufacturers in ${cityEn}`,
     description: `Browse ${data.industryName} suppliers in ${cityEn}, ${data.city.provinceEn || data.city.province}. Compare public company fields, product keywords, capital scale, and website status.`,
     path: `/cities/${slug}/${industrySlug}`,
+    noindex: data.suppliers.total < 5,
   });
 }
 
