@@ -39,9 +39,19 @@ export function UsccDecoderClient() {
   const [scopeInput, setScopeInput] = useState(
     "一般项目：电子产品及通信设备的研发、生产、制造、销售；货物进出口、技术进出口。",
   );
+  const [usingPresetScope, setUsingPresetScope] = useState(true);
 
   const uscc = useMemo(() => decodeChineseUscc(usccInput), [usccInput]);
   const scope = useMemo(() => decodeBusinessScope(scopeInput), [scopeInput]);
+
+  function handleUsccChange(nextValue: string) {
+    setUsccInput(nextValue);
+    // Avoid misleading users by leaving Demo 1's electronics scope paired with a newly pasted USCC
+    if (usingPresetScope && nextValue.trim() !== "91440300708461136T") {
+      setScopeInput("");
+      setUsingPresetScope(false);
+    }
+  }
 
   const segPrefix = uscc.normalized.slice(0, 2) || "--";
   const segRegion = uscc.normalized.slice(2, 8) || "------";
@@ -60,6 +70,7 @@ export function UsccDecoderClient() {
             onClick={() => {
               setUsccInput(s.uscc);
               setScopeInput(s.scope);
+              setUsingPresetScope(true);
             }}
             className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:border-teal-400 hover:bg-teal-50 hover:text-teal-800 transition-colors cursor-pointer"
           >
@@ -71,6 +82,7 @@ export function UsccDecoderClient() {
           onClick={() => {
             setUsccInput("");
             setScopeInput("");
+            setUsingPresetScope(false);
           }}
           className="rounded-full px-2.5 py-1 text-xs font-medium text-slate-400 hover:text-slate-700 cursor-pointer"
         >
@@ -92,11 +104,14 @@ export function UsccDecoderClient() {
             <input
               type="text"
               value={usccInput}
-              onChange={(e) => setUsccInput(e.target.value)}
+              onChange={(e) => handleUsccChange(e.target.value)}
               placeholder="e.g. 91440300708461136T"
               spellCheck={false}
               className="mt-2.5 h-12 w-full rounded-xl border border-slate-300 bg-slate-50 px-4 font-mono text-base font-bold tracking-wider text-slate-950 focus:border-teal-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20"
             />
+            <p className="mt-1.5 text-[11px] text-slate-500">
+              Offline format &amp; region decoder — verifies checksum and city code only (does not look up the registered company name online).
+            </p>
           </div>
 
           {/* Live Anatomy Strip */}
@@ -146,7 +161,10 @@ export function UsccDecoderClient() {
             </p>
             <textarea
               value={scopeInput}
-              onChange={(e) => setScopeInput(e.target.value)}
+              onChange={(e) => {
+                setScopeInput(e.target.value);
+                setUsingPresetScope(false);
+              }}
               rows={4}
               placeholder="Paste Chinese 经营范围 text here (e.g. 一般项目：五金制品生产、制造、销售；货物进出口)..."
               className="mt-2.5 w-full rounded-xl border border-slate-300 bg-slate-50 p-3.5 text-sm text-slate-900 focus:border-teal-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20"
