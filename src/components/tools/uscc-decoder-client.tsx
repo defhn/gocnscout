@@ -18,17 +18,17 @@ import { decodeBusinessScope, decodeChineseUscc } from "@/lib/tools/uscc-decoder
 
 const SAMPLES = [
   {
-    label: "Demo 1 · Real Shenzhen Tech Co.",
+    label: "Demo 1 · Real Shenzhen Factory",
     uscc: "91440300708461136T",
     scope: "一般项目：电子产品及通信设备的研发、生产、制造、销售；货物进出口、技术进出口。",
   },
   {
-    label: "Demo 2 · Yiwu Trading Front",
-    uscc: "91330782MA2ABCD12L",
+    label: "Demo 2 · Valid Yiwu Trader (Passes Math)",
+    uscc: "91330782MA2ABCD127",
     scope: "一般项目：日用百货销售；工艺品批发；国内贸易代理；互联网销售。",
   },
   {
-    label: "Demo 3 · Fake / Mistyped USCC",
+    label: "Demo 3 · Deliberate Typo Test (Wrong Checksum)",
     uscc: "91330782730337815A",
     scope: "一般项目：服装服饰批发；委托加工。",
   },

@@ -268,8 +268,34 @@ function classifyEntityType(prefix2: string): UsccEntityTypeInfo {
   }
 }
 
+export function normalizeInputString(rawInput: string): {
+  cleaned: string;
+  extractedFromText: boolean;
+  isLegacy15: boolean;
+} {
+  // Convert full-width ASCII (e.g., ９１４４...) to half-width and strip copy punctuation
+  const halfWidth = rawInput.replace(/[\uFF01-\uFF5E]/g, (ch) =>
+    String.fromCharCode(ch.charCodeAt(0) - 0xfee0),
+  );
+  const direct = halfWidth.replace(/[\s\-_]+/g, "").toUpperCase();
+
+  // If user pasted labels around the code (e.g. "统一社会信用代码：91440300708461136T"), extract the 18-char code
+  if (direct.length !== 18) {
+    const match18 = halfWidth.toUpperCase().match(/(?<![0-9A-Z])([0-9A-Z]{18})(?![0-9A-Z])/);
+    if (match18) {
+      return { cleaned: match18[1], extractedFromText: true, isLegacy15: false };
+    }
+    const match15 = halfWidth.match(/(?<!\d)(\d{15})(?!\d)/);
+    if (match15) {
+      return { cleaned: match15[1], extractedFromText: direct.length !== 15, isLegacy15: true };
+    }
+  }
+
+  return { cleaned: direct, extractedFromText: false, isLegacy15: /^\d{15}$/.test(direct) };
+}
+
 export function decodeChineseUscc(rawInput: string): UsccDecodeResult {
-  const normalized = rawInput.replace(/[\s\-_]+/g, "").toUpperCase();
+  const { cleaned: normalized, isLegacy15 } = normalizeInputString(rawInput);
   const errors: string[] = [];
 
   if (!normalized) {
@@ -288,14 +314,18 @@ export function decodeChineseUscc(rawInput: string): UsccDecodeResult {
     };
   }
 
-  if (normalized.length !== 18) {
+  if (isLegacy15) {
+    errors.push(
+      "Detected a 15-digit legacy Registration Number (工商注册号, pre-2015 format). Request the supplier's updated 18-digit Unified Social Credit Code (统一社会信用代码) from their current Business License.",
+    );
+  } else if (normalized.length !== 18) {
     errors.push(`Must be exactly 18 characters (received ${normalized.length}).`);
   }
 
   const invalidChars: string[] = [];
   for (const ch of normalized) {
     if (USCC_FORBIDDEN_CHARS.has(ch)) {
-      invalidChars.push(`${ch} (forbidden by GB 32100-2015)`);
+      invalidChars.push(`${ch} (forbidden by GB 32100-2015 — check OCR for 0/1/2/5)`);
     } else if (!USCC_CHARSET.includes(ch)) {
       invalidChars.push(ch);
     }
@@ -311,15 +341,16 @@ export function decodeChineseUscc(rawInput: string): UsccDecodeResult {
 
   if (formatValid && !checksumValid) {
     errors.push(
-      `Mod-31 check digit mismatch: digit #18 is "${actualCheckDigit}", expected "${expectedCheckDigit}". Likely typo or altered code.`,
+      `Mod-31 check digit mismatch: digit #18 is "${actualCheckDigit}", expected "${expectedCheckDigit}". Likely OCR/typing error (or non-standard legacy transition code).`,
     );
   }
 
   const prefix2 = normalized.slice(0, 2);
-  const entityType = normalized.length >= 2 && /^[0-9A-Z]{2}$/.test(prefix2) ? classifyEntityType(prefix2) : null;
+  const entityType =
+    !isLegacy15 && normalized.length >= 2 && /^[0-9A-Z]{2}$/.test(prefix2) ? classifyEntityType(prefix2) : null;
 
   let region: UsccDecodeResult["region"] = null;
-  const code6 = normalized.slice(2, 8);
+  const code6 = isLegacy15 ? normalized.slice(0, 6) : normalized.slice(2, 8);
   if (/^\d{6}$/.test(code6)) {
     const provinceCode = code6.slice(0, 2);
     const cityCode = code6.slice(0, 4);

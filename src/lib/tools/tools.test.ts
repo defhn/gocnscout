@@ -48,6 +48,18 @@ describe("USCC Decoder (GB 32100-2015 + GB/T 2260)", () => {
     expect(decoded.entityType?.riskLevel).toBe("warn");
   });
 
+  it("extracts valid 18-digit USCCs from messy Chinese labels/fullwidth text and detects 15-digit legacy codes", () => {
+    const messy = decodeChineseUscc("统一社会信用代码：９１３３０７８２ＭＡ２ＡＢＣＤ１２７ （1-1）");
+    expect(messy.normalized).toBe("91330782MA2ABCD127");
+    expect(messy.overallValid).toBe(true);
+    expect(messy.region?.areaEn).toBe("Yiwu");
+
+    const legacy = decodeChineseUscc("330782000123456");
+    expect(legacy.overallValid).toBe(false);
+    expect(legacy.region?.areaEn).toBe("Yiwu");
+    expect(legacy.errors[0]).toContain("15-digit legacy");
+  });
+
   it("classifies Chinese business scope verbs accurately without misclassifying 委托加工", () => {
     const factory = decodeBusinessScope("一般项目：针织品生产、制造、加工、销售；货物进出口。");
     expect(factory.verdict).toBe("MANUFACTURING_PERMITTED");
