@@ -274,8 +274,14 @@ export default async function HomePage() {
                 href="#human-verification"
                 className="inline-flex h-10 items-center justify-center rounded-md border border-teal-500/40 bg-teal-500/10 px-4 text-sm font-semibold text-teal-200 hover:bg-teal-500/20 transition-colors"
               >
-                <UserCheck className="mr-2 h-4 w-4" /> Verify a Supplier ($149–$249)
+                <UserCheck className="mr-2 h-4 w-4" /> Verify a Supplier ($39–$249)
               </a>
+              <Link
+                href="/tools"
+                className="inline-flex h-10 items-center justify-center rounded-md border border-slate-700 px-4 text-sm font-semibold text-slate-200 hover:bg-slate-800 transition-colors"
+              >
+                <FileSearch className="mr-2 h-4 w-4 text-teal-400" /> Free USCC &amp; Cost Tools
+              </Link>
               <Link
                 href="/sample-report"
                 className="inline-flex h-10 items-center justify-center rounded-md border border-slate-700 px-4 text-sm font-semibold text-slate-200 hover:bg-slate-800 transition-colors"
@@ -349,6 +355,61 @@ export default async function HomePage() {
               </div>
             );
           })}
+        </div>
+      </section>
+
+      {/* 2b. Free Deterministic Pre-Deposit Tools Strip */}
+      <section className="bg-slate-50 border-b border-slate-200 py-8">
+        <div className="container-page max-w-6xl mx-auto">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-5">
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-teal-700">
+                100% Free Buyer Tools · Zero Sign-Up
+              </span>
+              <h2 className="text-xl font-extrabold text-slate-950">
+                Run Your Own First-Pass Checks in 30 Seconds
+              </h2>
+            </div>
+            <Link href="/tools" className="text-xs font-bold text-teal-700 hover:underline inline-flex items-center gap-1">
+              Open All Free Tools <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Link
+              href="/tools/uscc-decoder"
+              className="group rounded-2xl border border-slate-200 bg-white p-5 hover:border-teal-400 hover:shadow-sm transition-all flex items-start justify-between gap-4"
+            >
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-teal-700">
+                  GB 32100-2015 Mod-31 Check + GB/T 2260 Region
+                </div>
+                <div className="text-base font-extrabold text-slate-950 group-hover:text-teal-700 transition-colors">
+                  China 18-Digit USCC &amp; Business Scope Decoder →
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Validate any Business License USCC math checksum, decode its registration province/city, and separate
+                  real manufacturing scope (生产/制造) from trading shells.
+                </p>
+              </div>
+            </Link>
+            <Link
+              href="/tools/landed-cost-calculator"
+              className="group rounded-2xl border border-slate-200 bg-white p-5 hover:border-teal-400 hover:shadow-sm transition-all flex items-start justify-between gap-4"
+            >
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-teal-700">
+                  EXW / FOB / CIF / DDP + Anomaly Alert
+                </div>
+                <div className="text-base font-extrabold text-slate-950 group-hover:text-teal-700 transition-colors">
+                  China Landed Cost &amp; Low-Price Trap Calculator →
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Compare 3 factory quotes apples-to-apples, calculate FBA net margins &amp; upfront deposit cash, and
+                  catch quotes &gt;20% below group average.
+                </p>
+              </div>
+            </Link>
+          </div>
         </div>
       </section>
 

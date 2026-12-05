@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { ChevronDown, ShieldCheck, Layers, FileText, Mail, ShieldAlert, Database, Package, FileSearch } from "lucide-react";
+import { ChevronDown, ShieldCheck, Layers, FileText, Mail, ShieldAlert, Database, Package, FileSearch, Wrench, Calculator } from "lucide-react";
 import { PublicAuthActions } from "@/components/layout/public-auth-actions";
 import { getClerkPublishableKey } from "@/lib/env";
 
@@ -41,6 +41,9 @@ export function PublicHeader() {
           <Link href="/templates" className={NAV_LINK}>
             DIY Templates
           </Link>
+          <Link href="/tools" className={NAV_LINK}>
+            Free Tools
+          </Link>
 
           {/* 非一级页面使用 Dropdown 下拉收纳 */}
           <div className="group relative py-4">
@@ -51,6 +54,8 @@ export function PublicHeader() {
 
             <div className="absolute top-full right-0 mt-1 hidden group-hover:block w-72 rounded-2xl border border-slate-100 bg-white p-2 shadow-xl shadow-slate-200/50 animate-in fade-in-50 slide-in-from-top-1 duration-200 z-50">
               <div className="grid gap-0.5">
+                <DropdownItem href="/tools/uscc-decoder" title="Free USCC & License Decoder" description="Verify 18-digit Chinese code & scope verbs" icon={Wrench} />
+                <DropdownItem href="/tools/landed-cost-calculator" title="Free Landed Cost Calculator" description="Compare EXW/FOB/DDP & flag low-price traps" icon={Calculator} />
                 <DropdownItem href="/sample-report" title="Sample Verification Report" description="Redacted $249 buyer due diligence example" icon={FileSearch} />
                 <DropdownItem href="/products" title="Product Directory" description="Browse suppliers by product keyword" icon={Package} />
                 <DropdownItem href="/data-license" title="Enterprise Data License" description="Dataset licensing for internal use" icon={ShieldCheck} />

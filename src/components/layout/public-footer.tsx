@@ -30,6 +30,9 @@ export function PublicFooter() {
         <div>
           <p className="text-sm font-semibold text-slate-950">Services</p>
           <div className="mt-3 grid gap-2 text-sm text-slate-600">
+            <Link href="/tools">Free Vetting Tools</Link>
+            <Link href="/tools/uscc-decoder">USCC &amp; Scope Decoder</Link>
+            <Link href="/tools/landed-cost-calculator">Landed Cost Calculator</Link>
             <Link href="/sample-report">Sample Report</Link>
             <Link href="/templates">DIY Vetting Templates</Link>
             <Link href="/data-license">Data License</Link>

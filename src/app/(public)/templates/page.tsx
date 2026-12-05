@@ -70,10 +70,21 @@ export default async function TemplatesPage({
             <ShieldCheck className="h-4 w-4 text-teal-600 shrink-0" />
             <span>
               <strong>14-Day 100% Automatic Upgrade Credit:</strong> Every dollar you spend here generates a single-use
-              Stripe code that automatically deducts from any $149 Identity Check, $249 Decision Review, or $499 Bundle
-              within 14 days. No login required.
+              Stripe code that automatically deducts from any $89 Risk Screening, $149 Footprint Audit, $249 Decision
+              Review, or $499 Bundle within 14 days. No login required.
             </span>
           </div>
+          <p className="mt-3 text-xs text-slate-500">
+            Want to test online free before buying? Try our{" "}
+            <Link href="/tools/uscc-decoder" className="font-semibold text-teal-700 hover:underline">
+              Free 18-Digit USCC &amp; Scope Decoder
+            </Link>{" "}
+            or{" "}
+            <Link href="/tools/landed-cost-calculator" className="font-semibold text-teal-700 hover:underline">
+              Free Landed Cost Calculator
+            </Link>
+            .
+          </p>
         </div>
 
         {/* 2. Featured All-in-One Vault ($49) */}
