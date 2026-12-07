@@ -1,4 +1,5 @@
 import { SignUp } from "@clerk/nextjs";
+import { ClerkProviderBoundary } from "@/components/auth/clerk-provider-boundary";
 import { getClerkPublishableKey } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
@@ -14,8 +15,10 @@ export default function SignUpPage() {
   }
 
   return (
-    <section className="container-page flex min-h-[70vh] items-center justify-center py-12">
-      <SignUp routing="path" path="/sign-up" signInUrl="/sign-in" />
-    </section>
+    <ClerkProviderBoundary>
+      <section className="container-page flex min-h-[70vh] items-center justify-center py-12">
+        <SignUp routing="path" path="/sign-up" signInUrl="/sign-in" />
+      </section>
+    </ClerkProviderBoundary>
   );
 }

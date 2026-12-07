@@ -1,3 +1,4 @@
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdminUser } from "@/server/auth";
@@ -30,6 +31,11 @@ export async function POST(request: Request) {
         updatedAt: new Date(),
       },
     });
+
+    revalidateTag("public-blog", "max");
+    revalidatePath("/blog");
+    revalidatePath("/blog/vetting-suppliers-china");
+    revalidatePath("/sitemap.xml");
 
     return NextResponse.json({
       message: `已成功将选中的 ${updateResult.count} 篇文章设为${status === "DRAFT" ? "草稿" : status === "PUBLISHED" ? "发布" : "归档"}状态`,

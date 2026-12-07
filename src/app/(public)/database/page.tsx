@@ -18,10 +18,10 @@ import SupplierTableClient from "@/components/database/supplier-table-client";
 
 import { createMetadata } from "@/config/seo";
 import { DISCORD_INVITE_URL } from "@/config/community";
-import { getCurrentAppUser } from "@/server/auth";
-import { prisma } from "@/lib/db";
 import { getDatabaseFacetsCached, searchSuppliersForDatabaseCached } from "@/server/suppliers";
 import { clampSearchPage, resolveSearchPageSize } from "@/server/quota";
+
+export const revalidate = 86400;
 
 export const metadata = createMetadata({
   title: "Search China Suppliers by Industry, City and Product",
@@ -66,25 +66,13 @@ export default async function DatabasePage({
     websiteCount: 0,
   };
 
-  const [results, facets, appUser] = await Promise.all([
+  const [results, facets] = await Promise.all([
     searchSuppliersForDatabaseCached({
       q, industry, province, city, companyType, companySize, companyNature,
       foundedYear, registeredCapital, tradeMode, page, pageSize,
     }).catch(() => ({ suppliers: [], total: 0, page: 1, pageSize, totalPages: 1 })),
     getDatabaseFacetsCached().catch(() => emptyFacets),
-    getCurrentAppUser().catch(() => null),
   ]);
-
-  const initialSavedIds = appUser
-    ? (
-        await prisma.savedSupplier
-          .findMany({
-            where: { list: { userId: appUser.id } },
-            select: { supplierId: true },
-          })
-          .catch(() => [])
-      ).map((item) => item.supplierId)
-    : [];
 
   const activeFilters = [
     ["Industry", industry], ["Province", province], ["City", city],
@@ -189,15 +177,13 @@ export default async function DatabasePage({
             </div>
           </div>
 
-          {/* Table — Client Component handles modal state, locked fields and pagination paywall */}
+          {/* Table — Client Component handles modal state, shortlist sync and pagination */}
           <SupplierTableClient
             suppliers={results.suppliers as SupplierRow[]}
             total={results.total}
             page={results.page}
             totalPages={results.totalPages}
             searchParams={params}
-            isSignedIn={Boolean(appUser)}
-            initialSavedIds={initialSavedIds}
           />
         </section>
       </div>

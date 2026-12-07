@@ -1,12 +1,15 @@
 import type { MetadataRoute } from "next";
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db";
 import { absoluteUrl } from "@/lib/utils";
 
+// Render at request time (never prerender at build, so an empty/failed build-time DB can't be baked in),
+// while the DB queries themselves are cached for 24h via unstable_cache below.
 export const dynamic = "force-dynamic";
 
 const MIN_CLUSTER_SUPPLIERS = 15;
 
-async function getSitemapData() {
+async function fetchSitemapData() {
   const [industries, products, cities] = await Promise.all([
     prisma.industryPage.findMany({ where: { isIndexable: true }, select: { slug: true, updatedAt: true } }),
     prisma.productKeywordPage.findMany({ where: { isIndexable: true }, select: { slug: true, updatedAt: true } }),
@@ -32,6 +35,19 @@ async function getSitemapData() {
       : [];
 
   return { industries, products, cities, cityIndustryGroups };
+}
+
+const getSitemapDataCached = unstable_cache(
+  fetchSitemapData,
+  ["public-xml-sitemap-v1"],
+  { revalidate: 86400, tags: ["public-sitemap", "public-directories"] },
+);
+
+async function getSitemapData() {
+  if (process.env.NODE_ENV === "test") {
+    return fetchSitemapData();
+  }
+  return getSitemapDataCached();
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

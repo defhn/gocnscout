@@ -1,3 +1,4 @@
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -52,6 +53,12 @@ export async function PATCH(request: Request, { params }: Props) {
         publishedAt: nextStatus === "PUBLISHED" ? existing.publishedAt ?? new Date() : nextStatus === "DRAFT" ? null : existing.publishedAt,
       },
     });
+    revalidateTag("public-blog", "max");
+    revalidatePath("/blog");
+    revalidatePath(`/blog/${slug}`);
+    if (post.slug !== slug) revalidatePath(`/blog/${post.slug}`);
+    revalidatePath("/blog/vetting-suppliers-china");
+    revalidatePath("/sitemap.xml");
     return NextResponse.json({ post });
   } catch (error) {
     const status = error instanceof z.ZodError ? 400 : 403;
@@ -64,6 +71,11 @@ export async function DELETE(_request: Request, { params }: Props) {
     await requireAdminUser();
     const { slug } = await params;
     await prisma.blogPost.delete({ where: { slug } });
+    revalidateTag("public-blog", "max");
+    revalidatePath("/blog");
+    revalidatePath(`/blog/${slug}`);
+    revalidatePath("/blog/vetting-suppliers-china");
+    revalidatePath("/sitemap.xml");
     return NextResponse.json({ deleted: true });
   } catch {
     return NextResponse.json({ error: "删除文章失败" }, { status: 403 });

@@ -35,5 +35,9 @@ export async function GET(request: Request) {
     page: clampSearchPage(Number(url.searchParams.get("page") || 1)),
     pageSize: resolveSearchPageSize(Number(url.searchParams.get("pageSize") || 20)),
   });
-  return NextResponse.json(results);
+  return NextResponse.json(results, {
+    headers: {
+      "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+    },
+  });
 }

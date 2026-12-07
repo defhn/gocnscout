@@ -1,11 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { ClerkProvider } from "@clerk/nextjs";
-import { getClerkPublishableKey } from "@/lib/env";
 import { absoluteUrl } from "@/lib/utils";
 import "./globals.css";
-
-export const dynamic = "force-dynamic";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -37,23 +33,12 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const content = (
+  return (
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
-  );
-
-  const clerkPublishableKey = getClerkPublishableKey();
-  if (!clerkPublishableKey) {
-    return content;
-  }
-
-  return (
-    <ClerkProvider publishableKey={clerkPublishableKey}>
-      {content}
-    </ClerkProvider>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -80,7 +80,7 @@ export function SupplierTable({
   page,
   totalPages,
   searchParams,
-  isSignedIn,
+  isSignedIn: initialSignedIn,
   initialSavedIds,
 }: {
   suppliers: SupplierRow[];
@@ -93,7 +93,35 @@ export function SupplierTable({
 }) {
   const [selected, setSelected] = useState<SupplierRow | null>(null);
   const [showSignInPrompt, setShowSignInPrompt] = useState(false);
+  const [isSignedIn, setIsSignedIn] = useState(initialSignedIn);
   const [savedIds, setSavedIds] = useState<Set<string>>(() => new Set(initialSavedIds));
+
+  useEffect(() => {
+    // Only query /api/shortlist for visitors with an active Clerk session cookie
+    // so anonymous visits and crawlers on /database trigger zero DB auth lookups.
+    if (
+      typeof document === "undefined" ||
+      !/(?:^|;\s*)(?:__client_uat=[1-9]|__session=)/.test(document.cookie)
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    fetch("/api/shortlist")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { signedIn?: boolean; supplierIds?: string[] } | null) => {
+        if (cancelled || !data) return;
+        setIsSignedIn(Boolean(data.signedIn));
+        if (Array.isArray(data.supplierIds)) {
+          setSavedIds(new Set(data.supplierIds));
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const toggleSave = async (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();

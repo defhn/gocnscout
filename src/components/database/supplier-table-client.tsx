@@ -15,16 +15,16 @@ export default function SupplierTableClient({
   page,
   totalPages,
   searchParams,
-  isSignedIn,
-  initialSavedIds,
+  isSignedIn = false,
+  initialSavedIds = [],
 }: {
   suppliers: SupplierRow[];
   total: number;
   page: number;
   totalPages: number;
   searchParams: Record<string, string | string[] | undefined>;
-  isSignedIn: boolean;
-  initialSavedIds: string[];
+  isSignedIn?: boolean;
+  initialSavedIds?: string[];
 }) {
   return (
     <SupplierTable

@@ -1,3 +1,4 @@
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -88,6 +89,10 @@ export async function POST(request: Request) {
         publishedAt: payload.status === "PUBLISHED" ? new Date() : null,
       },
     });
+    revalidateTag("public-blog", "max");
+    revalidatePath("/blog");
+    revalidatePath("/blog/vetting-suppliers-china");
+    revalidatePath("/sitemap.xml");
     return NextResponse.json({ post }, { status: 201 });
   } catch (error) {
     const status = error instanceof z.ZodError ? 400 : 403;

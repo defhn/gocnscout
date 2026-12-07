@@ -554,17 +554,42 @@ export function createSupplierSlug(name: string, city?: string | null) {
   return slugify([name, city].filter(Boolean).join(" "));
 }
 
-export const searchSuppliersCached = unstable_cache(
+function canonicalSearchKey(params: SupplierSearchParams): SupplierSearchParams {
+  return {
+    q: params.q?.trim() || "",
+    industry: params.industry?.trim() || "",
+    province: params.province?.trim() || "",
+    city: params.city?.trim() || "",
+    companyType: params.companyType?.trim() || "",
+    companySize: params.companySize?.trim() || "",
+    companyNature: params.companyNature?.trim() || "",
+    foundedYear: params.foundedYear?.trim() || "",
+    registeredCapital: params.registeredCapital?.trim() || "",
+    tradeMode: params.tradeMode?.trim() || "",
+    page: Math.max(1, params.page || 1),
+    pageSize: Math.min(Math.max(1, params.pageSize || 20), 100),
+  };
+}
+
+const searchSuppliersCachedInternal = unstable_cache(
   searchSuppliers,
-  ["public-supplier-search-v1"],
+  ["public-supplier-search-v2"],
   { revalidate: PUBLIC_DATA_CACHE_SECONDS, tags: ["public-suppliers"] },
 );
 
-export const searchSuppliersForDatabaseCached = unstable_cache(
+export function searchSuppliersCached(params: SupplierSearchParams) {
+  return searchSuppliersCachedInternal(canonicalSearchKey(params));
+}
+
+const searchSuppliersForDatabaseCachedInternal = unstable_cache(
   searchSuppliersForDatabase,
-  ["public-database-search-v1"],
+  ["public-database-search-v2"],
   { revalidate: PUBLIC_DATA_CACHE_SECONDS, tags: ["public-suppliers"] },
 );
+
+export function searchSuppliersForDatabaseCached(params: SupplierSearchParams) {
+  return searchSuppliersForDatabaseCachedInternal(canonicalSearchKey(params));
+}
 
 export const getSupplierBySlugCached = unstable_cache(
   getSupplierBySlug,
