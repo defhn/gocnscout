@@ -3,6 +3,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { MapPin, ArrowRight, Globe, Users, HelpCircle, CheckCircle2, Calendar, Database, Sparkles, Award } from "lucide-react";
 import { Breadcrumbs } from "@/components/layout/breadcrumb";
+import { VerifiedManufacturersStrip } from "@/components/listings/verified-manufacturers-strip";
 import { Card, CardContent } from "@/components/ui/card";
 import { getIndustryVisualAsset, mediaAssets } from "@/config/media";
 import { createMetadata } from "@/config/seo";
@@ -181,6 +182,8 @@ export default async function IndustryPage({ params }: { params: Promise<{ slug:
             </Link>
           </div>
         </div>
+
+        <VerifiedManufacturersStrip label={industryName} industryName={industry.industryName} />
 
         {/* Industry Sourcing Overview */}
         <section className="mt-6 border-t border-slate-200 pt-10 max-w-5xl">

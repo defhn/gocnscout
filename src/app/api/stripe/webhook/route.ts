@@ -1,9 +1,12 @@
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
+import { getPaidListingPlan } from "@/config/supplier-listing";
 import { getDiyTemplate } from "@/config/templates";
 import { requireEnv } from "@/lib/env";
 import { prisma } from "@/lib/db";
+import { sendListingPaidOnboardingEmail } from "@/server/listings/email";
+import { markListingOrderPaid } from "@/server/listings/repository";
 import { markManualReviewPaid } from "@/server/manual-review/repository";
 import { stripe } from "@/server/stripe";
 import { ensureTemplateUpgradePromoCode } from "@/server/templates/credit";
@@ -58,6 +61,29 @@ export async function POST(request: Request) {
           templateCode: templateProduct.code,
           amountUsdCents: session.amount_total || templateProduct.amountUsdCents,
           createdUnix: session.created || Math.floor(Date.now() / 1000),
+        });
+      }
+    }
+
+    if (session.metadata?.kind === "SUPPLIER_LISTING" && session.payment_status === "paid") {
+      const plan = getPaidListingPlan(session.metadata?.tier || "");
+      const marked = await markListingOrderPaid({
+        orderId: session.metadata?.listingOrderId,
+        checkoutSessionId: session.id,
+        paymentIntent: typeof session.payment_intent === "string" ? session.payment_intent : undefined,
+        customerId: typeof session.customer === "string" ? session.customer : undefined,
+        billingEmail: session.customer_details?.email,
+        billingName: session.customer_details?.name,
+        amountUsdCents: session.amount_total ?? plan?.amountUsdCents,
+      });
+
+      if (marked && !marked.alreadyPaid && marked.order.billingEmail && plan) {
+        await sendListingPaidOnboardingEmail({
+          to: marked.order.billingEmail,
+          planName: plan.name,
+          amountUsdCents: marked.order.amountUsdCents,
+          sessionId: session.id,
+          rawManageToken: marked.rawManageToken,
         });
       }
     }

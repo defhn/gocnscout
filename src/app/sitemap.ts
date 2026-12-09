@@ -10,13 +10,23 @@ export const dynamic = "force-dynamic";
 const MIN_CLUSTER_SUPPLIERS = 15;
 
 async function fetchSitemapData() {
-  const [industries, products, cities] = await Promise.all([
+  const [industries, products, cities, verifiedManufacturers] = await Promise.all([
     prisma.industryPage.findMany({ where: { isIndexable: true }, select: { slug: true, updatedAt: true } }),
     prisma.productKeywordPage.findMany({ where: { isIndexable: true }, select: { slug: true, updatedAt: true } }),
     prisma.cityPage.findMany({
       where: { isIndexable: true },
       select: { slug: true, city: true, province: true, supplierCount: true, updatedAt: true },
     }),
+    typeof prisma.supplier?.findMany === "function"
+      ? prisma.supplier.findMany({
+          where: {
+            isPublished: true,
+            listingTier: { in: ["VERIFIED_STANDARD", "VERIFIED_PROFILE"] },
+          },
+          select: { slug: true, updatedAt: true },
+          take: 500,
+        })
+      : Promise.resolve([]),
   ]);
 
   const cityIndustryGroups =
@@ -34,7 +44,7 @@ async function fetchSitemapData() {
         })
       : [];
 
-  return { industries, products, cities, cityIndustryGroups };
+  return { industries, products, cities, cityIndustryGroups, verifiedManufacturers };
 }
 
 const getSitemapDataCached = unstable_cache(
@@ -65,6 +75,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "/cities", priority: 0.85, changeFrequency: "weekly" },
     { path: "/products", priority: 0.85, changeFrequency: "weekly" },
     { path: "/china-exporter-database", priority: 0.85, changeFrequency: "weekly" },
+    { path: "/get-listed", priority: 0.85, changeFrequency: "weekly" },
     { path: "/data-license", priority: 0.8, changeFrequency: "monthly" },
   ];
 
@@ -81,7 +92,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "/legal/acceptable-use", priority: 0.3, changeFrequency: "monthly" },
   ];
 
-  const { industries, products, cities, cityIndustryGroups } = await getSitemapData();
+  const { industries, products, cities, cityIndustryGroups, verifiedManufacturers } = await getSitemapData();
 
   const cityByKey = new Map(cities.map((city) => [`${city.province}::${city.city}`, city]));
   const cityIndustryRoutes: MetadataRoute.Sitemap = [];
@@ -123,6 +134,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: item.updatedAt,
       changeFrequency: "weekly" as const,
       priority: 0.7,
+    })),
+    ...verifiedManufacturers.map((item) => ({
+      url: absoluteUrl(`/manufacturers/${item.slug}`),
+      lastModified: item.updatedAt,
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
     })),
     ...cityIndustryRoutes,
     ...trustAndInfoRoutes.map((item) => ({

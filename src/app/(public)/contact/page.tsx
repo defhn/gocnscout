@@ -1,4 +1,5 @@
-import { Mail, CheckCircle2, Clock, Award } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, BadgeCheck, Mail, CheckCircle2, Clock, Award } from "lucide-react";
 import { Breadcrumbs } from "@/components/layout/breadcrumb";
 import { FaqSection } from "@/components/marketing/faq-section";
 import { AntiSpamFields } from "@/components/forms/anti-spam-fields";
@@ -31,6 +32,27 @@ export default function ContactPage() {
           <p className="mt-4 text-base leading-relaxed text-slate-600">
             Have questions regarding the free company database, human supplier reviews, custom shortlists, enterprise data licenses, or data removal requests? For quick sourcing questions you can also ask in our Discord community for free.
           </p>
+        </div>
+
+        {/* Direct Self-Service Banner for Chinese Manufacturers Applying for Directory Inclusion */}
+        <div className="mb-8 rounded-2xl border border-teal-200 bg-teal-50/70 p-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-start gap-3 max-w-2xl">
+            <BadgeCheck className="h-5 w-5 text-teal-600 shrink-0 mt-0.5" />
+            <div>
+              <div className="text-sm font-extrabold text-teal-950">
+                Chinese Manufacturer Applying for Directory Listing or an Official Website Link?
+              </div>
+              <p className="mt-1 text-xs text-teal-900 leading-relaxed">
+                Skip email back-and-forth — submit your 18-digit USCC and company profile directly via our Verified Manufacturer Directory portal (48-hour verification or free editorial queue).
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/get-listed"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-xs font-bold !text-white hover:bg-teal-700 transition-colors shrink-0"
+          >
+            Go to Get Listed <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
 
         {/* Two-Column Form & Details */}

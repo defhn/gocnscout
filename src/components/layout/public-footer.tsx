@@ -35,6 +35,7 @@ export function PublicFooter() {
             <Link href="/tools/landed-cost-calculator">Landed Cost Calculator</Link>
             <Link href="/sample-report">Sample Report</Link>
             <Link href="/templates">DIY Vetting Templates</Link>
+            <Link href="/get-listed">Get Listed (For Suppliers)</Link>
             <Link href="/data-license">Data License</Link>
             <Link href="/china-exporter-database">China Exporter Database</Link>
             <a href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer">Join Discord</a>

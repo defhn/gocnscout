@@ -23,9 +23,12 @@ export default function PrivacyPage() {
         <p>
           To handle enquiries, paid services and administration, we may log email addresses, names, messages you send us, payment details handled by Stripe, and basic session diagnostics. Browsing the company directory and downloading reports does not require an account.
         </p>
-        <h3>2.2 Supplier Compliance Data Boundaries</h3>
+        <h3>2.2 Supplier Compliance Data Boundaries &amp; Opt-In Business Contacts</h3>
         <p>
-          gocnscout collects corporate identity attributes only. In accordance with digital asset laws and international privacy expectations (GDPR, CCPA), we completely scrub private contact details—including personal cell numbers, representative names, domestic addresses, and postal codes—from all export features, PDF files, and search listings.
+          gocnscout collects corporate identity attributes only for its imported public directory. In accordance with international privacy expectations (GDPR, CCPA, and PIPL), we scrub private contact details—including personal cell numbers, representative names, domestic addresses, and postal codes—from imported records, export features, PDF files, and search listings.
+        </p>
+        <p>
+          When an authorized manufacturer representative applies for verified directory indexing via <code>/get-listed</code>, billing email addresses remain strictly private. Any optional business contact information (such as a corporate sales email or business WhatsApp) is displayed publicly only if the representative voluntarily enters it and grants separate opt-in public display consent, which is logged with timestamp and can be withdrawn immediately at any time via the private management link or by emailing <strong>{SITE.supportEmail}</strong>.
         </p>
 
         <h2>3. Third-Party Service Providers</h2>

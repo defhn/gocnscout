@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
-import { BookOpen, Database, FileUp, Home, Inbox, Shield, Users } from "lucide-react";
+import { BadgeCheck, BookOpen, Database, FileUp, Home, Inbox, Shield, Users } from "lucide-react";
 import { getClerkPublishableKey } from "@/lib/env";
 
 const nav = [
   { href: "/admin", label: "概览", icon: Home },
+  { href: "/admin/listings", label: "入驻审核", icon: BadgeCheck },
   { href: "/admin/suppliers", label: "供应商", icon: Database },
   { href: "/admin/blog", label: "博客管理", icon: BookOpen },
   { href: "/admin/imports", label: "导入任务", icon: FileUp },

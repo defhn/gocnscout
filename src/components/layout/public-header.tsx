@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { ChevronDown, ShieldCheck, Layers, FileText, Mail, ShieldAlert, Database, Package, FileSearch, Wrench, Calculator } from "lucide-react";
+import { BadgeCheck, ChevronDown, ShieldCheck, Layers, FileText, Mail, ShieldAlert, Database, Package, FileSearch, Wrench, Calculator } from "lucide-react";
 import { PublicAuthActions } from "@/components/layout/public-auth-actions";
 
 const NAV_LINK =
@@ -43,6 +43,9 @@ export function PublicHeader() {
           <Link href="/tools" className={NAV_LINK}>
             Free Tools
           </Link>
+          <Link href="/get-listed" className={NAV_LINK}>
+            For Suppliers
+          </Link>
 
           {/* 非一级页面使用 Dropdown 下拉收纳 */}
           <div className="group relative py-4">
@@ -57,6 +60,7 @@ export function PublicHeader() {
                 <DropdownItem href="/tools/landed-cost-calculator" title="Free Landed Cost Calculator" description="Compare EXW/FOB/DDP & flag low-price traps" icon={Calculator} />
                 <DropdownItem href="/sample-report" title="Sample Verification Report" description="Redacted $249 buyer due diligence example" icon={FileSearch} />
                 <DropdownItem href="/products" title="Product Directory" description="Browse suppliers by product keyword" icon={Package} />
+                <DropdownItem href="/get-listed" title="Get Listed (For Suppliers)" description="Apply for verified manufacturer indexing" icon={BadgeCheck} />
                 <DropdownItem href="/data-license" title="Enterprise Data License" description="Dataset licensing for internal use" icon={ShieldCheck} />
                 <DropdownItem href="/china-exporter-database" title="Exporter Guide Directory" description="Baseline cluster mapping guide" icon={Layers} />
                 <DropdownItem href="/methodology" title="Normalization Methodology" description="How the records are cleaned" icon={FileText} />

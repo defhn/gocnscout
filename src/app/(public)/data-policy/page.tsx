@@ -83,7 +83,7 @@ export default function DataPolicyPage() {
                 </div>
               </div>
               <p className="text-xs text-slate-600 mb-6 leading-relaxed">
-                To guarantee zero regulatory violations under GDPR/CCPA and prevent unsolicited email spam, these parameters are actively filtered out from user-facing layers:
+                To guarantee zero regulatory violations under GDPR/CCPA/PIPL and prevent unsolicited email spam, these parameters are actively filtered out from imported directory records and all CSV exports. Verified manufacturers who self-submit via <code>/get-listed</code> may optionally enter and separately authorize public display of corporate business contact details on their own profile page (and may withdraw consent at any time); such opt-in contacts are still excluded from bulk CSV exports.
               </p>
               <div className="grid gap-2 sm:grid-cols-2">
                 {PRIVATE_SUPPLIER_FIELDS.map((field) => (

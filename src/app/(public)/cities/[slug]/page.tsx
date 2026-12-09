@@ -3,6 +3,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { MapPin, Factory, ArrowRight, Globe, Users, HelpCircle, CheckCircle2, Calendar, Database, Sparkles, Award } from "lucide-react";
 import { Breadcrumbs } from "@/components/layout/breadcrumb";
+import { VerifiedManufacturersStrip } from "@/components/listings/verified-manufacturers-strip";
 import { Card, CardContent } from "@/components/ui/card";
 import { mediaAssets } from "@/config/media";
 import { createMetadata } from "@/config/seo";
@@ -220,6 +221,8 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
             </Link>
           </div>
         </div>
+
+        <VerifiedManufacturersStrip label={cityEn} city={city.city} />
 
         {/* 深度原创内容：Sourcing & Industrial Overview (融入真实数据) */}
         <section className="mt-6 border-t border-slate-200 pt-10 max-w-5xl">

@@ -85,6 +85,25 @@ enum BlogPostStatus {
   ARCHIVED
 }
 
+enum SupplierListingTier {
+  FREE_QUEUE
+  VERIFIED_STANDARD
+  VERIFIED_PROFILE
+}
+
+enum SupplierListingStatus {
+  FREE_QUEUED
+  CHECKOUT_CREATED
+  PAID_PENDING_INTAKE
+  SUBMITTED
+  IN_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  REJECTED
+  EXPIRED
+  SUSPENDED
+}
+
 model User {
   id                    String               @id @default(cuid())
   clerkId               String               @unique
@@ -223,6 +242,25 @@ model Supplier {
   productKeywords   SupplierProductKeyword[]
   savedEntries      SavedSupplier[]
   profileViews      SupplierProfileView[]
+  listingTier       SupplierListingTier?
+  usccLast4         String?
+  verifiedAt        DateTime?
+  verifiedExpiresAt DateTime?
+  logoUrl           String?
+  companyBioEn      String?               @db.Text
+  exportMarkets     String[]              @default([])
+  certifications    String[]              @default([])
+  factoryImagesJson Json?
+  featuredProductsJson Json?
+  seoTitle          String?
+  seoDescription    String?
+  publicContactEnabled Boolean            @default(false)
+  publicContactLabel   String?
+  publicContactRole    String?
+  publicSalesEmail     String?
+  publicPhone          String?
+  publicWhatsapp       String?
+  listingOrders     SupplierListingOrder[]
 
   @@index([industryName])
   @@index([industryNameEn])
@@ -242,6 +280,7 @@ model Supplier {
   @@index([registeredCapitalRange])
   @@index([lastExhibitionSession])
   @@index([exhibitionSessionCount])
+  @@index([listingTier, isPublished])
 }
 
 model SupplierPrivateData {
@@ -642,4 +681,83 @@ model BlogMedia {
   createdAt   DateTime @default(now())
 
   @@index([createdAt])
+}
+
+model SupplierListingOrder {
+  id                    String                @id @default(cuid())
+  tier                  SupplierListingTier
+  status                SupplierListingStatus @default(CHECKOUT_CREATED)
+
+  amountUsdCents        Int                   @default(0)
+  currency              String                @default("usd")
+  billingInterval       BillingInterval       @default(YEAR)
+  billingName           String?
+  billingEmail          String?
+  stripeCheckoutSession String?               @unique
+  stripePaymentIntent   String?
+  stripeCustomerId      String?
+  stripeSubscriptionId  String?
+  paidAt                DateTime?
+  expiresAt             DateTime?
+
+  companyNameCn         String?
+  companyNameEn         String?
+  uscc                  String?
+  usccChecksumValid     Boolean               @default(false)
+  officialWebsiteUrl    String?
+  websiteDomain         String?
+  registeredAddressEn   String?
+  province              String?
+  city                  String?
+  citySlug              String?
+  industryName          String?
+  industrySlug          String?
+  companyTypeEn         String?
+  companySizeEn         String?
+  foundedYear           Int?
+  registeredCapital     String?
+  tradeModes            String[]              @default([])
+  mainProductsText      String?               @db.Text
+  productKeywordsEn     String[]              @default([])
+  companyBioEn          String?               @db.Text
+  exportMarkets         String[]              @default([])
+  certifications        String[]              @default([])
+
+  logoUrl               String?
+  factoryImagesJson     Json?
+  featuredProductsJson  Json?
+  licensePrivateFileKey String?
+
+  publicContactLabel    String?
+  publicContactRole     String?
+  publicSalesEmail      String?
+  publicPhone           String?
+  publicWhatsapp        String?
+
+  companyAuthConfirmed  Boolean               @default(false)
+  privacyPolicyAccepted Boolean               @default(false)
+  privacyPolicyVersion  String                @default("2026-12-v1")
+  contactDisplayConsent Boolean               @default(false)
+  contactConsentAt      DateTime?
+  contactWithdrawnAt    DateTime?
+  consentIpHash         String?
+  manageTokenHash       String?               @unique
+
+  supplierId            String?
+  reviewerId            String?
+  reviewNotes           String?               @db.Text
+  rejectionReason       String?               @db.Text
+  submittedAt           DateTime?
+  reviewedAt            DateTime?
+  publishedAt           DateTime?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  supplier              Supplier?             @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([tier])
+  @@index([uscc])
+  @@index([websiteDomain])
+  @@index([supplierId])
 }
