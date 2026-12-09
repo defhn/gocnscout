@@ -4,7 +4,8 @@ const db = vi.hoisted(() => ({
   industryPage: { findMany: vi.fn() },
   productKeywordPage: { findMany: vi.fn() },
   cityPage: { findMany: vi.fn() },
-  supplier: { groupBy: vi.fn() },
+  supplier: { groupBy: vi.fn(), findMany: vi.fn() },
+  blogPost: { findMany: vi.fn() },
 }));
 vi.mock("@/lib/db", () => ({ prisma: db }));
 import sitemap, { dynamic } from "./sitemap";
@@ -23,17 +24,30 @@ describe("sitemap", () => {
       { city: "Shared", province: "B", industrySlug: "toys", _count: { id: 25 } },
       { city: "Shared", province: "B", industrySlug: "thin-niche", _count: { id: 3 } },
     ]);
+    db.supplier.findMany.mockResolvedValue([{ slug: "verified-factory-ningbo", updatedAt }]);
+    db.blogPost.findMany.mockResolvedValue([{ slug: "verify-china-business-license", updatedAt, publishedAt: updatedAt }]);
   });
 
-  it("prioritizes core service/industry pages and excludes thin city-industry clusters (<15 suppliers)", async () => {
+  it("prioritizes core service/industry pages, includes published blogs and verified manufacturers, and excludes thin city-industry clusters (<15 suppliers)", async () => {
     const entries = await sitemap();
     const urls = entries.map((entry) => new URL(entry.url).pathname);
     expect(dynamic).toBe("force-dynamic");
     expect(urls.slice(0, 4)).toEqual(["/", "/pricing", "/templates", "/sample-report"]);
-    expect(urls).toEqual(expect.arrayContaining(["/industries/toys", "/products/dolls", "/cities/city-a", "/cities/city-b", "/cities/city-b/toys"]));
+    expect(urls).toEqual(
+      expect.arrayContaining([
+        "/blog",
+        "/blog/vetting-suppliers-china",
+        "/blog/verify-china-business-license",
+        "/manufacturers/verified-factory-ningbo",
+        "/industries/toys",
+        "/products/dolls",
+        "/cities/city-a",
+        "/cities/city-b",
+        "/cities/city-b/toys",
+      ]),
+    );
     expect(urls).not.toContain("/cities/city-b/thin-niche");
     expect(urls).not.toContain("/cities/city-a/toys");
-    expect(urls).not.toContain("/blog");
     expect(urls).not.toContain("/custom-shortlist");
     expect(db.industryPage.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { isIndexable: true } }));
   });

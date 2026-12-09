@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 const MIN_CLUSTER_SUPPLIERS = 15;
 
 async function fetchSitemapData() {
-  const [industries, products, cities, verifiedManufacturers] = await Promise.all([
+  const [industries, products, cities, verifiedManufacturers, blogPosts] = await Promise.all([
     prisma.industryPage.findMany({ where: { isIndexable: true }, select: { slug: true, updatedAt: true } }),
     prisma.productKeywordPage.findMany({ where: { isIndexable: true }, select: { slug: true, updatedAt: true } }),
     prisma.cityPage.findMany({
@@ -24,6 +24,14 @@ async function fetchSitemapData() {
             listingTier: { in: ["VERIFIED_STANDARD", "VERIFIED_PROFILE"] },
           },
           select: { slug: true, updatedAt: true },
+          take: 500,
+        })
+      : Promise.resolve([]),
+    typeof prisma.blogPost?.findMany === "function"
+      ? prisma.blogPost.findMany({
+          where: { status: "PUBLISHED" },
+          select: { slug: true, updatedAt: true, publishedAt: true },
+          orderBy: { publishedAt: "desc" },
           take: 500,
         })
       : Promise.resolve([]),
@@ -44,13 +52,13 @@ async function fetchSitemapData() {
         })
       : [];
 
-  return { industries, products, cities, cityIndustryGroups, verifiedManufacturers };
+  return { industries, products, cities, cityIndustryGroups, verifiedManufacturers, blogPosts };
 }
 
 const getSitemapDataCached = unstable_cache(
   fetchSitemapData,
-  ["public-xml-sitemap-v1"],
-  { revalidate: 86400, tags: ["public-sitemap", "public-directories"] },
+  ["public-xml-sitemap-v2"],
+  { revalidate: 86400, tags: ["public-sitemap", "public-directories", "public-blog"] },
 );
 
 async function getSitemapData() {
@@ -70,6 +78,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "/tools", priority: 0.9, changeFrequency: "weekly" },
     { path: "/tools/uscc-decoder", priority: 0.9, changeFrequency: "weekly" },
     { path: "/tools/landed-cost-calculator", priority: 0.9, changeFrequency: "weekly" },
+    { path: "/blog", priority: 0.85, changeFrequency: "weekly" },
+    { path: "/blog/vetting-suppliers-china", priority: 0.85, changeFrequency: "weekly" },
     { path: "/database", priority: 0.9, changeFrequency: "weekly" },
     { path: "/industries", priority: 0.85, changeFrequency: "weekly" },
     { path: "/cities", priority: 0.85, changeFrequency: "weekly" },
@@ -92,7 +102,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "/legal/acceptable-use", priority: 0.3, changeFrequency: "monthly" },
   ];
 
-  const { industries, products, cities, cityIndustryGroups, verifiedManufacturers } = await getSitemapData();
+  const { industries, products, cities, cityIndustryGroups, verifiedManufacturers, blogPosts } = await getSitemapData();
 
   const cityByKey = new Map(cities.map((city) => [`${city.province}::${city.city}`, city]));
   const cityIndustryRoutes: MetadataRoute.Sitemap = [];
@@ -134,6 +144,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: item.updatedAt,
       changeFrequency: "weekly" as const,
       priority: 0.7,
+    })),
+    ...blogPosts.map((post) => ({
+      url: absoluteUrl(`/blog/${post.slug}`),
+      lastModified: post.updatedAt || post.publishedAt || undefined,
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
     })),
     ...verifiedManufacturers.map((item) => ({
       url: absoluteUrl(`/manufacturers/${item.slug}`),
