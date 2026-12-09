@@ -7,6 +7,7 @@ import { VerifiedManufacturersStrip } from "@/components/listings/verified-manuf
 import { Card, CardContent } from "@/components/ui/card";
 import { mediaAssets } from "@/config/media";
 import { getCityClusterImage } from "@/config/city-media";
+import { getIndustryClusterImage } from "@/config/industry-media";
 import { createMetadata } from "@/config/seo";
 import { getIndustryPageCached } from "@/server/suppliers";
 
@@ -211,8 +212,8 @@ export default async function IndustryPage({ params }: { params: Promise<{ slug:
             </div>
             <div className="relative aspect-[16/9] overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm">
               <Image
-                src={mediaAssets.industryTrendReport}
-                alt={`${industryName} sourcing trend report visual`}
+                src={getIndustryClusterImage(industry.slug, industryName)}
+                alt={`${industryName} manufacturing cluster visual`}
                 fill
                 sizes="(min-width: 1024px) 40vw, 100vw"
                 className="object-cover"

@@ -1,8 +1,10 @@
-import { Cpu, Hammer, Home, Sparkles, Shirt, CheckCircle2, Wrench, Activity, Car, Sun, Layers, Package, Lightbulb, Gamepad2 } from "lucide-react";
+import Link from "next/link";
+import Image from "next/image";
+import { Cpu, Hammer, Home, Sparkles, Shirt, CheckCircle2, Wrench, Activity, Car, Sun, Layers, Package, Lightbulb, Gamepad2, ArrowRight } from "lucide-react";
 import { Breadcrumbs } from "@/components/layout/breadcrumb";
 import { FaqSection } from "@/components/marketing/faq-section";
 import { Card, CardContent } from "@/components/ui/card";
-import { getIndustryVisualAsset } from "@/config/media";
+import { getIndustryClusterImage } from "@/config/industry-media";
 import { createMetadata } from "@/config/seo";
 import { listIndustryPagesCached } from "@/server/suppliers";
 
@@ -132,6 +134,8 @@ export default async function IndustriesPage() {
 
   // Format real db industries into standard items if they exist
   const hasRealData = industries.length > 0;
+  const activeIndustries = industries.filter((ind) => ind.supplierCount >= 10);
+  const nicheIndustries = industries.filter((ind) => ind.supplierCount > 0 && ind.supplierCount < 10);
 
   return (
     <>
@@ -155,32 +159,39 @@ export default async function IndustriesPage() {
           {STANDARDIZED_INDUSTRIES.map((ind) => {
             const Icon = ind.icon;
             return (
-              <Card 
-                key={ind.slug} 
-                className="border border-slate-200 bg-white hover:border-teal-500/20 hover:shadow-md transition-all duration-300 rounded-2xl flex flex-col justify-between overflow-hidden"
+              <Link
+                key={ind.slug}
+                href={`/database?q=${encodeURIComponent(ind.name.split("&")[0].trim())}`}
+                className="group block h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-2xl"
               >
-                <div className="relative aspect-[16/9] bg-slate-100 overflow-hidden rounded-t-2xl">
-                  <img
-                    src={getIndustryVisualAsset(`${ind.name} ${ind.desc}`)}
-                    alt={`${ind.name} manufacturing visual`}
-                    className="absolute inset-0 w-full h-full object-cover"
-                  />
-                </div>
-                <div className="p-6">
-                  <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${ind.color}`}>
-                    <Icon className="h-5 w-5" />
+                <Card className="h-full border border-slate-200 bg-white group-hover:border-teal-500/40 group-hover:shadow-md transition-all duration-300 rounded-2xl flex flex-col justify-between overflow-hidden">
+                  <div className="relative aspect-[16/9] bg-slate-100 overflow-hidden rounded-t-2xl">
+                    <Image
+                      src={getIndustryClusterImage(ind.slug, ind.name)}
+                      alt={`${ind.name} manufacturing visual`}
+                      fill
+                      sizes="(min-width: 1024px) 25vw, (min-width: 768px) 50vw, 100vw"
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
                   </div>
-                  <h3 className="text-base font-bold text-slate-950 mt-4 leading-snug">{ind.name}</h3>
-                  <p className="text-xs text-slate-500 mt-2 leading-relaxed">{ind.desc}</p>
-                </div>
-                
-                <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 text-xs">
-                  <div className="flex justify-between items-center text-slate-500">
-                    <span>Manufacturing Hubs:</span>
-                    <strong className="text-slate-700 font-semibold">{ind.hubs}</strong>
+                  <div className="p-6 flex-1">
+                    <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${ind.color}`}>
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <h3 className="text-base font-bold text-slate-950 group-hover:text-teal-700 transition-colors mt-4 leading-snug">
+                      {ind.name}
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-2 leading-relaxed">{ind.desc}</p>
                   </div>
-                </div>
-              </Card>
+                  
+                  <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 text-xs">
+                    <div className="flex justify-between items-center text-slate-500 gap-2">
+                      <span className="shrink-0">Hubs:</span>
+                      <strong className="text-slate-700 font-semibold truncate">{ind.hubs}</strong>
+                    </div>
+                  </div>
+                </Card>
+              </Link>
             );
           })}
         </section>
@@ -199,72 +210,112 @@ export default async function IndustriesPage() {
         </div>
 
         {/* Main Category Listings Grid */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {hasRealData ? (
-            industries.map((ind) => (
-              <Card 
-                key={ind.slug} 
-                className="overflow-hidden border border-slate-200 bg-white hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200 rounded-xl"
+            activeIndustries.map((ind) => (
+              <Link
+                key={ind.slug}
+                href={`/industries/${ind.slug}`}
+                className="group block h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-xl"
               >
-                <div className="relative aspect-[16/9] bg-slate-100 overflow-hidden rounded-t-xl">
-                  <img
-                    src={getIndustryVisualAsset(ind.industryName)}
-                    alt={`${ind.industryName} sourcing category visual`}
-                    className="absolute inset-0 w-full h-full object-cover"
-                  />
-                </div>
-                <CardContent className="p-5 flex flex-col justify-between h-full">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-950 hover:text-teal-600 transition-colors">
-                      <a href={`/industries/${ind.slug}`}>{ind.industryName}</a>
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-1">
-                      Aggregated active exporters inside our structured B2B search console.
-                    </p>
+                <Card className="h-full overflow-hidden border border-slate-200 bg-white group-hover:-translate-y-0.5 group-hover:border-teal-500/40 group-hover:shadow-md transition-all duration-200 rounded-xl flex flex-col">
+                  <div className="relative aspect-[16/9] bg-slate-100 overflow-hidden rounded-t-xl">
+                    <Image
+                      src={getIndustryClusterImage(ind.slug, ind.industryName)}
+                      alt={`${ind.industryName} sourcing category visual`}
+                      fill
+                      sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
                   </div>
-                  <div className="mt-4 flex items-center justify-between border-t border-slate-50 pt-3">
-                    <span className="text-[10px] bg-teal-50 text-teal-700 px-2 py-0.5 rounded font-bold uppercase">Verified Directory</span>
-                    <span className="text-xs font-semibold text-slate-700">
-                      {ind.supplierCount.toLocaleString("en-US")} Manufacturers
-                    </span>
-                  </div>
-                </CardContent>
-              </Card>
+                  <CardContent className="p-5 flex flex-col justify-between flex-1">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-950 group-hover:text-teal-700 transition-colors">
+                        {ind.industryName}
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-1">
+                        Aggregated active exporters inside our structured B2B search console.
+                      </p>
+                    </div>
+                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                      <span className="text-xs font-bold text-slate-800">
+                        {ind.supplierCount.toLocaleString("en-US")} Manufacturers
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-teal-600 group-hover:translate-x-0.5 transition-transform">
+                        Explore <ArrowRight className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
             ))
           ) : (
             // Elegant fallback directories so search engines indexes useful pages instead of showing empty notices
             STANDARDIZED_INDUSTRIES.map((ind) => (
-              <Card 
-                key={ind.slug} 
-                className="overflow-hidden border border-slate-200 bg-white hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200 rounded-xl"
+              <Link
+                key={ind.slug}
+                href={`/database?industry=${encodeURIComponent(ind.name)}`}
+                className="group block h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-xl"
               >
-                <div className="relative aspect-[16/9] bg-slate-100 overflow-hidden rounded-t-xl">
-                  <img
-                    src={getIndustryVisualAsset(`${ind.name} ${ind.desc}`)}
-                    alt={`${ind.name} sourcing category visual`}
-                    className="absolute inset-0 w-full h-full object-cover"
-                  />
-                </div>
-                <CardContent className="p-5 flex flex-col justify-between h-full">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-950 hover:text-teal-600 transition-colors">
-                      <a href={`/database?industry=${encodeURIComponent(ind.name)}`}>{ind.name}</a>
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-1">
-                      Direct factory profiles, company registry limits, and websites.
-                    </p>
+                <Card className="h-full overflow-hidden border border-slate-200 bg-white group-hover:-translate-y-0.5 group-hover:border-teal-500/40 group-hover:shadow-md transition-all duration-200 rounded-xl flex flex-col">
+                  <div className="relative aspect-[16/9] bg-slate-100 overflow-hidden rounded-t-xl">
+                    <Image
+                      src={getIndustryClusterImage(ind.slug, ind.name)}
+                      alt={`${ind.name} sourcing category visual`}
+                      fill
+                      sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
                   </div>
-                  <div className="mt-4 flex items-center justify-between border-t border-slate-50 pt-3">
-                    <span className="text-[10px] bg-teal-50 text-teal-700 px-2 py-0.5 rounded font-bold uppercase">Index Active</span>
-                    <span className="text-xs font-semibold text-slate-700">
-                      {ind.count.toLocaleString("en-US")} Manufacturers
-                    </span>
-                  </div>
-                </CardContent>
-              </Card>
+                  <CardContent className="p-5 flex flex-col justify-between flex-1">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-950 group-hover:text-teal-700 transition-colors">
+                        {ind.name}
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-1">
+                        Direct factory profiles, company registry limits, and websites.
+                      </p>
+                    </div>
+                    <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                      <span className="text-xs font-bold text-slate-800">
+                        {ind.count.toLocaleString("en-US")} Manufacturers
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-teal-600 group-hover:translate-x-0.5 transition-transform">
+                        Explore <ArrowRight className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
             ))
           )}
         </div>
+
+        {/* Additional Niche & Sub-Category Directories (< 10 manufacturers) */}
+        {nicheIndustries.length > 0 && (
+          <section className="mt-12 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h3 className="text-base font-bold text-slate-950">
+              Additional Sub-Categories &amp; Niche Directories ({nicheIndustries.length})
+            </h3>
+            <p className="mt-1 text-xs text-slate-500">
+              Specialized product sub-segments indexed in our supplier database.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {nicheIndustries.map((ind) => (
+                <Link
+                  key={ind.slug}
+                  href={`/industries/${ind.slug}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-teal-400 hover:bg-teal-50 hover:text-teal-700 transition-colors"
+                >
+                  <span>{ind.industryName}</span>
+                  <span className="rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-500 border border-slate-200">
+                    {ind.supplierCount}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* E-E-A-T Informative Guide Section */}
         <section className="mt-16 rounded-2xl border border-slate-200 bg-slate-50 p-6 md:p-8 shadow-sm">
