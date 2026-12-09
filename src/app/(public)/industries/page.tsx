@@ -8,7 +8,8 @@ import { getIndustryClusterImage } from "@/config/industry-media";
 import { createMetadata } from "@/config/seo";
 import { listIndustryPagesCached } from "@/server/suppliers";
 
-export const revalidate = 604800;
+// Skip build-time prerender (DB is runtime-only in Docker builds); data is still cached 7 days via unstable_cache.
+export const dynamic = "force-dynamic";
 import { ButtonLink } from "@/components/ui/button";
 
 export const metadata = createMetadata({

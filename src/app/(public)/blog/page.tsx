@@ -3,7 +3,8 @@ import { createMetadata } from "@/config/seo";
 import { PublicBlogList } from "@/components/blog/public-blog-list";
 import { listPublishedBlogPostsCached } from "@/server/public-blog";
 
-export const revalidate = 604800;
+// Skip build-time prerender (DB is runtime-only in Docker builds); data is still cached 7 days via unstable_cache.
+export const dynamic = "force-dynamic";
 export const metadata = createMetadata({ title: "China Sourcing Guides and Supplier Research Blog", description: "Practical guides on Chinese supplier verification, manufacturing clusters, compliance, and sourcing risk.", path: "/blog" });
 
 export default async function BlogListPage() {

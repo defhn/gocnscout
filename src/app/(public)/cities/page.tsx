@@ -9,7 +9,8 @@ import { mediaAssets } from "@/config/media";
 import { createMetadata } from "@/config/seo";
 import { listCityPagesCached } from "@/server/suppliers";
 
-export const revalidate = 604800;
+// Skip build-time prerender (DB is runtime-only in Docker builds); data is still cached 7 days via unstable_cache.
+export const dynamic = "force-dynamic";
 import { ButtonLink } from "@/components/ui/button";
 
 export const metadata = createMetadata({

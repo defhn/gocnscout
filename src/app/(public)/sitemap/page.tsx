@@ -6,7 +6,8 @@ import { createMetadata, datasetJsonLd, faqJsonLd } from "@/config/seo";
 import { absoluteUrl } from "@/lib/utils";
 import { prisma } from "@/lib/db";
 
-export const revalidate = 604800;
+// Skip build-time prerender (DB is runtime-only in Docker builds); data is still cached 7 days via unstable_cache.
+export const dynamic = "force-dynamic";
 
 export const metadata = createMetadata({
   title: "HTML Sitemap for gocnscout",
