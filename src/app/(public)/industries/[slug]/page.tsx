@@ -298,25 +298,35 @@ export default async function IndustryPage({ params }: { params: Promise<{ slug:
                   <Link
                     key={c.city}
                     href={targetUrl}
-                    className="relative flex min-h-[116px] items-end justify-between overflow-hidden rounded-xl border border-slate-200 bg-slate-950 px-4 py-3 text-white shadow-sm transition-all hover:border-teal-500 hover:shadow-md group"
+                    className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:border-teal-500/50 hover:shadow-md"
                   >
-                    <Image
-                      src={getCityClusterImage(c.slug || c.city, c.city)}
-                      alt={`${c.cityEn} ${industryName} industrial cluster`}
-                      fill
-                      sizes="(min-width: 1024px) 28vw, 50vw"
-                      className="object-cover opacity-65 transition-transform duration-500 group-hover:scale-105"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-slate-950/20" />
-                    <div className="relative min-w-0 pr-2">
-                      <p className="text-xs font-semibold text-white transition-colors truncate">
-                        {c.cityEn} {industryName}
-                      </p>
-                      <p className="text-[10px] text-slate-300 mt-0.5">{c.province} province</p>
+                    <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-100">
+                      <Image
+                        src={getCityClusterImage(c.slug || c.city, c.city)}
+                        alt={`${c.cityEn} ${industryName} industrial cluster`}
+                        fill
+                        sizes="(min-width: 1024px) 28vw, 50vw"
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
                     </div>
-                    <span className="relative shrink-0 rounded bg-white/90 px-1.5 py-0.5 text-xs font-bold text-slate-700 transition-all group-hover:bg-teal-50 group-hover:text-teal-700">
-                      {c.supplierCount} Exporters
-                    </span>
+                    <div className="flex flex-1 flex-col justify-between p-3.5">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-950 group-hover:text-teal-700 transition-colors truncate">
+                          {c.cityEn} {industryName}
+                        </p>
+                        <p className="text-[11px] font-medium text-slate-500 mt-0.5">
+                          {c.province} Province
+                        </p>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5">
+                        <span className="rounded-md bg-teal-50 px-2 py-0.5 text-xs font-bold text-teal-700">
+                          {c.supplierCount} Exporters
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 text-xs font-bold text-teal-600 group-hover:translate-x-0.5 transition-transform">
+                          View <ArrowRight className="h-3.5 w-3.5" />
+                        </span>
+                      </div>
+                    </div>
                   </Link>
                 );
               })}
