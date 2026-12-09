@@ -1,4 +1,5 @@
 import { ClerkProvider } from "@clerk/nextjs";
+import { PostHogClerkIdentify } from "@/components/analytics/posthog-clerk-identify";
 import { getClerkPublishableKey } from "@/lib/env";
 
 /**
@@ -11,5 +12,10 @@ export function ClerkProviderBoundary({ children }: { children: React.ReactNode 
     return <>{children}</>;
   }
 
-  return <ClerkProvider publishableKey={publishableKey}>{children}</ClerkProvider>;
+  return (
+    <ClerkProvider publishableKey={publishableKey}>
+      <PostHogClerkIdentify />
+      {children}
+    </ClerkProvider>
+  );
 }

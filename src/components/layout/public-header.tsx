@@ -40,11 +40,15 @@ export function PublicHeader() {
           <Link href="/templates" className={NAV_LINK}>
             DIY Templates
           </Link>
+          <Link
+            href="/get-listed"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-extrabold text-amber-900 shadow-2xs hover:border-amber-400 hover:bg-amber-100 hover:text-amber-950 transition-all"
+          >
+            <BadgeCheck className="h-3.5 w-3.5 text-amber-600" />
+            <span>For Suppliers</span>
+          </Link>
           <Link href="/tools" className={NAV_LINK}>
             Free Tools
-          </Link>
-          <Link href="/get-listed" className={NAV_LINK}>
-            For Suppliers
           </Link>
 
           {/* 非一级页面使用 Dropdown 下拉收纳 */}
@@ -56,13 +60,21 @@ export function PublicHeader() {
 
             <div className="absolute top-full right-0 mt-1 hidden group-hover:block w-72 rounded-2xl border border-slate-100 bg-white p-2 shadow-xl shadow-slate-200/50 animate-in fade-in-50 slide-in-from-top-1 duration-200 z-50">
               <div className="grid gap-0.5">
+                <div className="px-2.5 pt-1.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  For Overseas Buyers
+                </div>
                 <DropdownItem href="/tools/uscc-decoder" title="Free USCC & License Decoder" description="Verify 18-digit Chinese code & scope verbs" icon={Wrench} />
                 <DropdownItem href="/tools/landed-cost-calculator" title="Free Landed Cost Calculator" description="Compare EXW/FOB/DDP & flag low-price traps" icon={Calculator} />
                 <DropdownItem href="/sample-report" title="Sample Verification Report" description="Redacted $249 buyer due diligence example" icon={FileSearch} />
                 <DropdownItem href="/products" title="Product Directory" description="Browse suppliers by product keyword" icon={Package} />
-                <DropdownItem href="/get-listed" title="Get Listed (For Suppliers)" description="Apply for verified manufacturer indexing" icon={BadgeCheck} />
                 <DropdownItem href="/data-license" title="Enterprise Data License" description="Dataset licensing for internal use" icon={ShieldCheck} />
                 <DropdownItem href="/china-exporter-database" title="Exporter Guide Directory" description="Baseline cluster mapping guide" icon={Layers} />
+
+                <div className="my-1 border-t border-slate-100" />
+                <div className="px-2.5 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-amber-600">
+                  For Suppliers &amp; Compliance
+                </div>
+                <DropdownItem href="/get-listed" title="Get Listed (For Suppliers)" description="Apply for verified manufacturer indexing" icon={BadgeCheck} />
                 <DropdownItem href="/methodology" title="Normalization Methodology" description="How the records are cleaned" icon={FileText} />
                 <DropdownItem href="/data-policy" title="Data Protection Policy" description="Fields, boundaries, and regulations" icon={ShieldAlert} />
                 <DropdownItem href="/contact" title="Contact" description="Send us a message" icon={Mail} />

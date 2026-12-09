@@ -9,6 +9,7 @@ import {
 import { prisma } from "@/lib/db";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { decodeChineseUscc } from "@/lib/tools/uscc-decoder";
+import { captureServerEvent } from "@/server/analytics/posthog";
 import { sendListingSubmittedAdminEmail } from "@/server/listings/email";
 import { findListingOrderByAccess, hashClientIp } from "@/server/listings/repository";
 
@@ -45,20 +46,40 @@ export async function POST(request: Request) {
     const now = new Date();
     const isProfileTier = order.tier === "VERIFIED_PROFILE";
 
+    // L1 Identity Lock: once a listing has been approved/published, merchants CANNOT self-modify
+    // legal entity names, USCC, official website domain, province/city, or industry.
+    // L2 changes (bio, products, photos, certifications) re-enter SUBMITTED queue for admin re-review
+    // without overwriting the live public page until approved again.
+    const isIdentityLocked = Boolean(order.publishedAt);
+    const effectiveCompanyNameCn = isIdentityLocked && order.companyNameCn ? order.companyNameCn : data.companyNameCn;
+    const effectiveCompanyNameEn = isIdentityLocked && order.companyNameEn ? order.companyNameEn : data.companyNameEn;
+    const effectiveUscc = isIdentityLocked && order.uscc ? order.uscc : usccDecoded.normalized;
+    const effectiveUsccValid = isIdentityLocked && order.uscc ? order.usccChecksumValid : usccDecoded.overallValid;
+    const effectiveWebsiteUrl = isIdentityLocked && order.officialWebsiteUrl ? order.officialWebsiteUrl : normalizedWebsite;
+    const effectiveWebsiteDomain = isIdentityLocked && order.websiteDomain ? order.websiteDomain : websiteDomain;
+    const effectiveProvince = isIdentityLocked && order.province ? order.province : data.province;
+    const effectiveCity = isIdentityLocked && order.city ? order.city : data.city;
+    const effectiveIndustryName = isIdentityLocked && order.industryName ? order.industryName : data.industryName;
+
+    const firstLicenseKey =
+      data.verificationDocs.find((doc) => doc.kind === "license")?.key ||
+      data.licensePrivateFileKey ||
+      order.licensePrivateFileKey;
+
     const updated = await prisma.supplierListingOrder.update({
       where: { id: order.id },
       data: {
-        status: order.status === "APPROVED" ? "APPROVED" : "SUBMITTED",
-        companyNameCn: data.companyNameCn,
-        companyNameEn: data.companyNameEn,
-        uscc: usccDecoded.normalized,
-        usccChecksumValid: usccDecoded.overallValid,
-        officialWebsiteUrl: normalizedWebsite,
-        websiteDomain,
-        province: data.province,
-        city: data.city,
+        status: "SUBMITTED",
+        companyNameCn: effectiveCompanyNameCn,
+        companyNameEn: effectiveCompanyNameEn,
+        uscc: effectiveUscc,
+        usccChecksumValid: effectiveUsccValid,
+        officialWebsiteUrl: effectiveWebsiteUrl,
+        websiteDomain: effectiveWebsiteDomain,
+        province: effectiveProvince,
+        city: effectiveCity,
         registeredAddressEn: data.registeredAddressEn || null,
-        industryName: data.industryName,
+        industryName: effectiveIndustryName,
         companyTypeEn: data.companyTypeEn || null,
         companySizeEn: data.companySizeEn || null,
         foundedYear: data.foundedYear ?? null,
@@ -76,7 +97,8 @@ export async function POST(request: Request) {
         featuredProductsJson: isProfileTier
           ? (data.featuredProducts.slice(0, 10) as unknown as Prisma.InputJsonValue)
           : undefined,
-        licensePrivateFileKey: data.licensePrivateFileKey || order.licensePrivateFileKey,
+        licensePrivateFileKey: firstLicenseKey,
+        verificationDocsJson: data.verificationDocs.slice(0, 8) as unknown as Prisma.InputJsonValue,
 
         // Opt-in public business contact (all null if not consented)
         publicContactLabel: contactDisplayConsent ? data.publicContactLabel || null : null,
@@ -92,22 +114,37 @@ export async function POST(request: Request) {
         contactConsentAt: contactDisplayConsent ? now : null,
         contactWithdrawnAt: contactDisplayConsent ? null : order.contactWithdrawnAt,
         consentIpHash: hashClientIp(ip),
-        submittedAt: order.submittedAt || now,
+        submittedAt: now,
       },
       select: { id: true, status: true, tier: true },
     });
 
     await sendListingSubmittedAdminEmail({
       orderId: updated.id,
-      tier: updated.tier,
-      companyNameEn: data.companyNameEn,
-      companyNameCn: data.companyNameCn,
-      uscc: usccDecoded.normalized,
-      websiteUrl: normalizedWebsite || data.officialWebsiteUrl,
+      tier: isIdentityLocked ? `${updated.tier} (L2 RE-REVIEW)` : updated.tier,
+      companyNameEn: effectiveCompanyNameEn,
+      companyNameCn: effectiveCompanyNameCn,
+      uscc: effectiveUscc,
+      websiteUrl: effectiveWebsiteUrl || data.officialWebsiteUrl,
       contactConsent: contactDisplayConsent,
     });
 
-    return NextResponse.json({ ok: true, id: updated.id, status: updated.status }, { status: 200 });
+    await captureServerEvent({
+      distinctId: order.billingEmail || updated.id,
+      event: "supplier_listing_profile_submitted",
+      properties: {
+        order_id: updated.id,
+        tier: updated.tier,
+        contact_consent: contactDisplayConsent,
+        is_re_review: isIdentityLocked,
+        verification_docs_count: data.verificationDocs.length,
+      },
+    });
+
+    return NextResponse.json(
+      { ok: true, id: updated.id, status: updated.status, isReReview: isIdentityLocked },
+      { status: 200 },
+    );
   } catch (error) {
     console.error("[listings/onboarding/submit] failed:", error);
     return NextResponse.json({ error: "Unable to save company profile submission." }, { status: 500 });

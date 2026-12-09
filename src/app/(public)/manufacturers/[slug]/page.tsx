@@ -60,6 +60,7 @@ const getVerifiedManufacturerBySlugCached = unstable_cache(
         companyBioEn: true,
         exportMarkets: true,
         certifications: true,
+        certificationsVerified: true,
         factoryImagesJson: true,
         featuredProductsJson: true,
         seoTitle: true,
@@ -424,8 +425,19 @@ export default async function VerifiedManufacturerPage({
 
                 {supplier.certifications.length > 0 ? (
                   <div className="pt-2 border-t border-slate-100">
-                    <div className="text-slate-500 mb-1.5 flex items-center gap-1">
-                      <Award className="h-3.5 w-3.5 text-teal-600" /> Certifications
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <span className="text-slate-500 flex items-center gap-1">
+                        <Award className="h-3.5 w-3.5 text-teal-600" /> Certifications
+                      </span>
+                      {supplier.certificationsVerified ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 border border-teal-200 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                          <CheckCircle2 className="h-3 w-3" /> Certificates Reviewed
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                          Self-Declared
+                        </span>
+                      )}
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {supplier.certifications.map((c) => (

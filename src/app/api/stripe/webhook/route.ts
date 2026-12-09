@@ -5,6 +5,7 @@ import { getPaidListingPlan } from "@/config/supplier-listing";
 import { getDiyTemplate } from "@/config/templates";
 import { requireEnv } from "@/lib/env";
 import { prisma } from "@/lib/db";
+import { captureServerEvent } from "@/server/analytics/posthog";
 import { sendListingPaidOnboardingEmail } from "@/server/listings/email";
 import { markListingOrderPaid } from "@/server/listings/repository";
 import { markManualReviewPaid } from "@/server/manual-review/repository";
@@ -44,12 +45,30 @@ export async function POST(request: Request) {
           subscriptionStartedAt: new Date(),
         },
       });
+      await captureServerEvent({
+        distinctId: userId,
+        event: "checkout_completed_subscription",
+        properties: {
+          plan_code: planCode,
+          interval: interval === "YEAR" ? "YEAR" : "MONTH",
+          amount_usd: (session.amount_total || 0) / 100,
+        },
+      });
     }
 
     if (manualReviewId) {
       await markManualReviewPaid({
         checkoutSessionId: session.id,
         paymentIntent: typeof session.payment_intent === "string" ? session.payment_intent : undefined,
+      });
+      await captureServerEvent({
+        distinctId: session.customer_details?.email || manualReviewId,
+        event: "checkout_completed_manual_review",
+        properties: {
+          manual_review_id: manualReviewId,
+          package_code: session.metadata?.manualReviewPackage || undefined,
+          amount_usd: (session.amount_total || 0) / 100,
+        },
       });
     }
 
@@ -61,6 +80,14 @@ export async function POST(request: Request) {
           templateCode: templateProduct.code,
           amountUsdCents: session.amount_total || templateProduct.amountUsdCents,
           createdUnix: session.created || Math.floor(Date.now() / 1000),
+        });
+        await captureServerEvent({
+          distinctId: session.customer_details?.email || session.id,
+          event: "checkout_completed_diy_template",
+          properties: {
+            template_code: templateProduct.code,
+            amount_usd: (session.amount_total || templateProduct.amountUsdCents) / 100,
+          },
         });
       }
     }
@@ -76,6 +103,18 @@ export async function POST(request: Request) {
         billingName: session.customer_details?.name,
         amountUsdCents: session.amount_total ?? plan?.amountUsdCents,
       });
+
+      if (marked && !marked.alreadyPaid && plan) {
+        await captureServerEvent({
+          distinctId: marked.order.billingEmail || marked.order.id,
+          event: "checkout_completed_supplier_listing",
+          properties: {
+            order_id: marked.order.id,
+            tier: plan.code,
+            amount_usd: marked.order.amountUsdCents / 100,
+          },
+        });
+      }
 
       if (marked && !marked.alreadyPaid && marked.order.billingEmail && plan) {
         await sendListingPaidOnboardingEmail({

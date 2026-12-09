@@ -31,24 +31,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "No file uploaded." }, { status: 400 });
     }
 
-    const isLicense = kind === "license";
-    const allowedTypes = isLicense ? ALLOWED_LICENSE_TYPES : ALLOWED_IMAGE_TYPES;
+    const isPrivateDoc = kind === "license" || kind === "certificate";
+    const allowedTypes = isPrivateDoc ? ALLOWED_LICENSE_TYPES : ALLOWED_IMAGE_TYPES;
     if (!allowedTypes.has(file.type)) {
       return NextResponse.json(
-        { error: isLicense ? "License file must be JPG, PNG, WebP, or PDF." : "Images must be JPG, PNG, or WebP." },
+        { error: isPrivateDoc ? "Verification documents must be JPG, PNG, WebP, or PDF." : "Images must be JPG, PNG, or WebP." },
         { status: 400 },
       );
     }
 
-    const maxBytes = isLicense ? 8 * 1024 * 1024 : 5 * 1024 * 1024;
+    const maxBytes = isPrivateDoc ? 8 * 1024 * 1024 : 5 * 1024 * 1024;
     if (file.size > maxBytes) {
       return NextResponse.json(
-        { error: `File size exceeds ${isLicense ? "8MB" : "5MB"} limit.` },
+        { error: `File size exceeds ${isPrivateDoc ? "8MB" : "5MB"} limit.` },
         { status: 400 },
       );
     }
 
-    if (!isLicense && order.tier !== "VERIFIED_PROFILE") {
+    if (!isPrivateDoc && order.tier !== "VERIFIED_PROFILE") {
       return NextResponse.json(
         { error: "Logo, factory photos, and product images are available on Verified Manufacturer Profile." },
         { status: 403 },
@@ -56,13 +56,13 @@ export async function POST(request: Request) {
     }
 
     const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
-    const safePrefix = isLicense ? `listings/private/${order.id}` : `listings/public/${order.id}/${kind}`;
+    const safePrefix = isPrivateDoc ? `listings/private/${order.id}/${kind}` : `listings/public/${order.id}/${kind}`;
     const key = `${safePrefix}/${randomUUID()}.${extension}`;
 
     await uploadPrivateFile(key, Buffer.from(await file.arrayBuffer()), file.type);
 
-    if (isLicense) {
-      return NextResponse.json({ key, privateOnly: true }, { status: 201 });
+    if (isPrivateDoc) {
+      return NextResponse.json({ key, fileName: file.name, kind, privateOnly: true }, { status: 201 });
     }
 
     const publicBaseUrl = getR2PublicBaseUrl();

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ExternalLink, FileText, FlaskConical, Loader2, XCircle } from "lucide-react";
+import { CheckCircle2, ExternalLink, EyeOff, FileText, FlaskConical, Loader2, RotateCcw, Trash2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import type { FactoryImageItem, FeaturedProductItem } from "@/config/supplier-listing";
@@ -23,6 +23,7 @@ export type AdminListingItem = {
   id: string;
   tier: string;
   status: string;
+  publishedAt?: string | null;
   amountUsdCents: number;
   billingEmail: string | null;
   companyNameEn: string | null;
@@ -38,6 +39,7 @@ export type AdminListingItem = {
   tradeModes?: string[];
   exportMarkets?: string[];
   certifications?: string[];
+  certificationsVerified?: boolean;
   logoUrl?: string | null;
   factoryImagesJson?: FactoryImageItem[] | null;
   featuredProductsJson?: FeaturedProductItem[] | null;
@@ -54,6 +56,12 @@ export type AdminListingItem = {
   supplier: { id: string; slug: string; exhibitorName: string; listingTier: string | null } | null;
   candidates: AdminListingCandidate[];
   licensePreviewUrl: string | null;
+  verificationDocPreviews?: Array<{
+    key: string;
+    fileName: string;
+    kind: "license" | "certificate";
+    previewUrl: string | null;
+  }>;
 };
 
 const STATUS_FILTERS = [
@@ -62,6 +70,7 @@ const STATUS_FILTERS = [
   { key: "PAID_PENDING_INTAKE", label: "已付待填表" },
   { key: "FREE_QUEUED", label: "免费候选池" },
   { key: "APPROVED", label: "已上线" },
+  { key: "SUSPENDED", label: "已下线隐藏" },
   { key: "REJECTED", label: "已驳回" },
 ];
 
@@ -69,6 +78,7 @@ export function AdminListingsClient({ initialItems }: { initialItems: AdminListi
   const [items, setItems] = useState<AdminListingItem[]>(initialItems);
   const [filter, setFilter] = useState("ALL");
   const [selectedMerge, setSelectedMerge] = useState<Record<string, string>>({});
+  const [certVerifiedById, setCertVerifiedById] = useState<Record<string, boolean>>({});
   const [notesById, setNotesById] = useState<Record<string, string>>({});
   const [slugById, setSlugById] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -141,6 +151,7 @@ export function AdminListingsClient({ initialItems }: { initialItems: AdminListi
         body: JSON.stringify({
           decision,
           existingSupplierId: selectedMerge[orderId] || undefined,
+          certificationsVerified: Boolean(certVerifiedById[orderId]),
           reviewNotes: notesById[orderId] || undefined,
           rejectionReason: decision !== "APPROVE" ? notesById[orderId] || undefined : undefined,
           customSlug: slugById[orderId] || undefined,
@@ -155,6 +166,41 @@ export function AdminListingsClient({ initialItems }: { initialItems: AdminListi
         decision === "APPROVE"
           ? `已审核通过并同步上线：/manufacturers/${json.slug}`
           : `已更新状态为 ${json.status}`,
+      );
+      await refreshList();
+    } catch {
+      setFeedback("网络异常，请重试。");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleLifecycleAction(orderId: string, action: "HIDE" | "RESTORE" | "DELETE", label: string) {
+    if (action === "DELETE" && !window.confirm(`确认彻底删除「${label}」吗？若该页面是入驻新建的厂商页，前台记录也会一并删除且不可恢复。`)) {
+      return;
+    }
+    if (action === "HIDE" && !window.confirm(`确认下线隐藏「${label}」吗？下线后前台页面立即返回 404，可随时恢复上线。`)) {
+      return;
+    }
+    setBusyId(orderId);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/admin/listings/${encodeURIComponent(orderId)}/manage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setFeedback(`操作失败：${json.error || "未知错误"}`);
+        return;
+      }
+      setFeedback(
+        action === "HIDE"
+          ? `已下线隐藏「${label}」，前台页面与目录缓存已同步移除。`
+          : action === "RESTORE"
+            ? `已恢复上线「${label}」，前台页面与缓存已同步生效。`
+            : `已彻底删除「${label}」并刷新前台缓存。`,
       );
       await refreshList();
     } catch {
@@ -272,6 +318,9 @@ export function AdminListingsClient({ initialItems }: { initialItems: AdminListi
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="rounded bg-slate-900 px-2 py-0.5 font-bold text-white">{item.tier}</span>
                     <span className="rounded bg-teal-50 px-2 py-0.5 font-bold text-teal-800">{item.status}</span>
+                    {item.publishedAt && item.status === "SUBMITTED" ? (
+                      <span className="rounded bg-amber-100 px-2 py-0.5 font-bold text-amber-900">L2 修改复审</span>
+                    ) : null}
                     <span className="font-semibold text-slate-600">{formatUsd(item.amountUsdCents)}</span>
                     <span className="text-slate-400">
                       提交时间：{new Date(item.submittedAt || item.createdAt).toLocaleString("zh-CN")}
@@ -297,7 +346,21 @@ export function AdminListingsClient({ initialItems }: { initialItems: AdminListi
                       官网 <ExternalLink className="h-3.5 w-3.5" />
                     </a>
                   ) : null}
-                  {item.licensePreviewUrl ? (
+                  {item.verificationDocPreviews && item.verificationDocPreviews.length > 0 ? (
+                    item.verificationDocPreviews.map((doc, idx) =>
+                      doc.previewUrl ? (
+                        <a
+                          key={`${doc.key}-${idx}`}
+                          href={doc.previewUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                        >
+                          <FileText className="h-3.5 w-3.5" /> [{doc.kind}] {doc.fileName}
+                        </a>
+                      ) : null,
+                    )
+                  ) : item.licensePreviewUrl ? (
                     <a
                       href={item.licensePreviewUrl}
                       target="_blank"
@@ -392,7 +455,23 @@ export function AdminListingsClient({ initialItems }: { initialItems: AdminListi
                     {item.factoryImagesJson && item.factoryImagesJson.length > 0 ? (
                       <div>
                         <div className="font-bold text-slate-700 mb-1">工厂/车间图片</div>
-                        <div className="flex flex-wrap gap-2">
+                        {item.certifications && item.certifications.length > 0 ? (
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 rounded border-slate-300 text-teal-600"
+                        checked={certVerifiedById[item.id] ?? Boolean(item.certificationsVerified)}
+                        onChange={(e) =>
+                          setCertVerifiedById((prev) => ({ ...prev, [item.id]: e.target.checked }))
+                        }
+                      />
+                      <span>
+                        已核验上传的认证证书文件（勾选后前台显示 <strong>Certificates Reviewed</strong> 绿标；不勾选则标注为 Self-Declared 自申报）
+                      </span>
+                    </label>
+                  ) : null}
+
+                  <div className="flex flex-wrap gap-2">
                           {item.factoryImagesJson.map((img, i) => (
                             <a key={i} href={img.url} target="_blank" rel="noopener noreferrer" className="block">
                               <img src={img.url} alt={img.caption || ""} className="h-16 w-24 rounded border object-cover" />
@@ -469,6 +548,22 @@ export function AdminListingsClient({ initialItems }: { initialItems: AdminListi
                     />
                   </div>
 
+                  {item.certifications && item.certifications.length > 0 ? (
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 rounded border-slate-300 text-teal-600"
+                        checked={certVerifiedById[item.id] ?? Boolean(item.certificationsVerified)}
+                        onChange={(e) =>
+                          setCertVerifiedById((prev) => ({ ...prev, [item.id]: e.target.checked }))
+                        }
+                      />
+                      <span>
+                        已核验上传的认证证书文件（勾选后前台显示 <strong>Certificates Reviewed</strong> 绿标；不勾选则标注为 Self-Declared 自申报）
+                      </span>
+                    </label>
+                  ) : null}
+
                   <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
@@ -500,7 +595,71 @@ export function AdminListingsClient({ initialItems }: { initialItems: AdminListi
                       <XCircle className="mr-1.5 h-4 w-4" />
                       驳回（核验不通过）
                     </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busyId === item.id}
+                      onClick={() =>
+                        handleLifecycleAction(item.id, "DELETE", item.companyNameEn || item.id)
+                      }
+                      className="border-slate-300 text-slate-600 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200"
+                    >
+                      <Trash2 className="mr-1.5 h-4 w-4" />
+                      删除记录
+                    </Button>
                   </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
+                  <span className="text-xs font-medium text-slate-600">
+                    该厂商页当前已上线公开展示，可随时下线隐藏或彻底删除（同步刷新前台与 Sitemap 缓存）。
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busyId === item.id}
+                      onClick={() =>
+                        handleLifecycleAction(item.id, "HIDE", item.companyNameEn || item.id)
+                      }
+                      className="border-amber-300 text-amber-900 hover:bg-amber-50 text-xs"
+                    >
+                      <EyeOff className="mr-1.5 h-3.5 w-3.5" />
+                      下线隐藏（前台 404）
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busyId === item.id}
+                      onClick={() =>
+                        handleLifecycleAction(item.id, "DELETE", item.companyNameEn || item.id)
+                      }
+                      className="border-rose-200 text-rose-700 hover:bg-rose-50 text-xs"
+                    >
+                      <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                      彻底删除
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {item.status === "SUSPENDED" ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3">
+                  <span className="text-xs font-semibold text-amber-950">
+                    当前状态：已下线隐藏（前台不可访问）。
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busyId === item.id}
+                    onClick={() =>
+                      handleLifecycleAction(item.id, "RESTORE", item.companyNameEn || item.id)
+                    }
+                    className="border-teal-300 bg-white text-teal-800 hover:bg-teal-50 text-xs"
+                  >
+                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                    恢复上线
+                  </Button>
                 </div>
               ) : null}
             </div>

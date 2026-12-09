@@ -20,6 +20,32 @@ export type FeaturedProductItem = {
   summary?: string;
 };
 
+export type VerificationDocItem = {
+  key: string;
+  fileName: string;
+  kind: "license" | "certificate";
+  label?: string;
+};
+
+export const CERTIFICATION_OPTIONS = [
+  "ISO 9001",
+  "ISO 14001",
+  "ISO 13485",
+  "ISO 22716",
+  "GMPC",
+  "BSCI",
+  "SEDEX",
+  "CE",
+  "FCC",
+  "UL / ETL",
+  "RoHS",
+  "REACH",
+  "FDA Registered",
+  "FSC",
+  "OEKO-TEX",
+  "UN38.3",
+] as const;
+
 export type SupplierListingPlan = {
   code: SupplierListingTierCode;
   name: string;
@@ -252,6 +278,13 @@ export const featuredProductSchema = z.object({
   summary: optionalTrimmed(300),
 });
 
+export const verificationDocSchema = z.object({
+  key: z.string().trim().min(3).max(300),
+  fileName: z.string().trim().min(1).max(180),
+  kind: z.enum(["license", "certificate"]),
+  label: optionalTrimmed(100),
+});
+
 export const onboardingSubmitSchema = z
   .object({
     sessionId: optionalTrimmed(200),
@@ -304,6 +337,7 @@ export const onboardingSubmitSchema = z
     factoryImages: z.array(factoryImageSchema).max(10).optional().default([]),
     featuredProducts: z.array(featuredProductSchema).max(10).optional().default([]),
     licensePrivateFileKey: optionalTrimmed(300),
+    verificationDocs: z.array(verificationDocSchema).max(8).optional().default([]),
 
     // Strictly optional public business contact fields
     publicContactLabel: optionalTrimmed(100),
@@ -373,6 +407,7 @@ export const manageContactSchema = z
 export const adminReviewSchema = z.object({
   decision: z.enum(["APPROVE", "REQUEST_CHANGES", "REJECT"]),
   existingSupplierId: optionalTrimmed(100),
+  certificationsVerified: z.boolean().optional(),
   reviewNotes: optionalTrimmed(2000),
   rejectionReason: optionalTrimmed(1000),
   customSlug: optionalTrimmed(160),

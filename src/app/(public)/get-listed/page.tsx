@@ -17,6 +17,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { createMetadata } from "@/config/seo";
 import { SUPPLIER_LISTING_PLANS } from "@/config/supplier-listing";
 import { formatUsd } from "@/lib/utils";
+import { listIndustryPagesCached } from "@/server/suppliers";
 
 export const revalidate = 604800;
 
@@ -55,7 +56,9 @@ const LISTING_FAQS = [
   },
 ];
 
-export default function GetListedPage() {
+export default async function GetListedPage() {
+  const industryPages = await listIndustryPagesCached().catch(() => []);
+  const industryOptions = industryPages.map((item) => item.industryName).filter(Boolean);
   const freePlan = SUPPLIER_LISTING_PLANS.FREE_QUEUE;
   const standardPlan = SUPPLIER_LISTING_PLANS.VERIFIED_STANDARD;
   const profilePlan = SUPPLIER_LISTING_PLANS.VERIFIED_PROFILE;
@@ -266,7 +269,7 @@ export default function GetListedPage() {
             reviewed periodically every 60–90 days and published as text-only baseline records when eligible.
           </p>
           <div className="mt-6">
-            <FreeQueueForm />
+            <FreeQueueForm industryOptions={industryOptions} />
           </div>
         </div>
       </section>

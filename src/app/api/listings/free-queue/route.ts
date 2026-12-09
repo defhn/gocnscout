@@ -7,6 +7,7 @@ import {
 import { prisma } from "@/lib/db";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { decodeChineseUscc } from "@/lib/tools/uscc-decoder";
+import { sendListingSubmittedAdminEmail } from "@/server/listings/email";
 import { hashClientIp } from "@/server/listings/repository";
 
 export async function POST(request: Request) {
@@ -60,6 +61,16 @@ export async function POST(request: Request) {
         submittedAt: new Date(),
       },
       select: { id: true, status: true },
+    });
+
+    await sendListingSubmittedAdminEmail({
+      orderId: created.id,
+      tier: "FREE_QUEUE",
+      companyNameEn: data.companyNameEn,
+      companyNameCn: data.companyNameCn,
+      uscc: usccDecoded.normalized,
+      websiteUrl: normalizedWebsite || data.officialWebsiteUrl,
+      contactConsent: false,
     });
 
     return NextResponse.json({ ok: true, id: created.id, status: created.status }, { status: 201 });

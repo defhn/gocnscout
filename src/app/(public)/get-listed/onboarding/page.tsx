@@ -7,9 +7,11 @@ import {
   getPaidListingPlan,
   type FactoryImageItem,
   type FeaturedProductItem,
+  type VerificationDocItem,
 } from "@/config/supplier-listing";
 import { formatUsd } from "@/lib/utils";
 import { findListingOrderByAccess } from "@/server/listings/repository";
+import { listIndustryPagesCached } from "@/server/suppliers";
 
 export const metadata = createMetadata({
   title: "Complete Your Verified Manufacturer Profile",
@@ -24,7 +26,11 @@ export default async function ListingOnboardingPage({
   searchParams: Promise<{ session_id?: string; token?: string }>;
 }) {
   const { session_id: sessionId, token: manageToken } = await searchParams;
-  const order = await findListingOrderByAccess({ sessionId, manageToken });
+  const [order, industryPages] = await Promise.all([
+    findListingOrderByAccess({ sessionId, manageToken }),
+    listIndustryPagesCached().catch(() => []),
+  ]);
+  const industryOptions = industryPages.map((item) => item.industryName).filter(Boolean);
   const plan = order ? getPaidListingPlan(order.tier) : null;
 
   if (!order || !order.paidAt || !plan || (order.tier !== "VERIFIED_STANDARD" && order.tier !== "VERIFIED_PROFILE")) {
@@ -76,10 +82,12 @@ export default async function ListingOnboardingPage({
         <OnboardingFormClient
           sessionId={sessionId}
           manageToken={manageToken}
+          industryOptions={industryOptions}
           order={{
             id: order.id,
             tier: order.tier,
             status: order.status,
+            isIdentityLocked: Boolean(order.publishedAt),
             companyNameCn: order.companyNameCn,
             companyNameEn: order.companyNameEn,
             uscc: order.uscc,
@@ -106,6 +114,11 @@ export default async function ListingOnboardingPage({
               ? (order.featuredProductsJson as unknown as FeaturedProductItem[])
               : [],
             licensePrivateFileKey: order.licensePrivateFileKey,
+            verificationDocs: Array.isArray(order.verificationDocsJson)
+              ? (order.verificationDocsJson as unknown as VerificationDocItem[])
+              : order.licensePrivateFileKey
+                ? [{ key: order.licensePrivateFileKey, fileName: "Business License", kind: "license" as const }]
+                : [],
             publicContactLabel: order.publicContactLabel,
             publicContactRole: order.publicContactRole,
             publicSalesEmail: order.publicSalesEmail,

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { adminReviewSchema } from "@/config/supplier-listing";
 import { prisma } from "@/lib/db";
 import { requireAdminUser } from "@/server/auth";
+import { captureServerEvent } from "@/server/analytics/posthog";
 import {
   sendListingApprovedEmail,
   sendListingStatusUpdateEmail,
@@ -36,6 +37,7 @@ export async function POST(
         orderId: id,
         reviewerId: user.id,
         existingSupplierId: data.existingSupplierId,
+        certificationsVerified: data.certificationsVerified,
         reviewNotes: data.reviewNotes,
         customSlug: data.customSlug,
         seoTitle: data.seoTitle,
@@ -49,6 +51,17 @@ export async function POST(
           slug: result.supplier.slug,
         });
       }
+
+      await captureServerEvent({
+        distinctId: result.order.billingEmail || result.order.id,
+        event: "supplier_listing_approved",
+        properties: {
+          order_id: result.order.id,
+          supplier_slug: result.supplier.slug,
+          tier: result.order.tier,
+          certifications_verified: Boolean(data.certificationsVerified),
+        },
+      });
 
       return NextResponse.json({
         ok: true,

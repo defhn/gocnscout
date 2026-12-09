@@ -250,6 +250,7 @@ model Supplier {
   companyBioEn      String?               @db.Text
   exportMarkets     String[]              @default([])
   certifications    String[]              @default([])
+  certificationsVerified Boolean          @default(false)
   factoryImagesJson Json?
   featuredProductsJson Json?
   seoTitle          String?
@@ -722,11 +723,13 @@ model SupplierListingOrder {
   companyBioEn          String?               @db.Text
   exportMarkets         String[]              @default([])
   certifications        String[]              @default([])
+  certificationsVerified Boolean              @default(false)
 
   logoUrl               String?
   factoryImagesJson     Json?
   featuredProductsJson  Json?
   licensePrivateFileKey String?
+  verificationDocsJson  Json?
 
   publicContactLabel    String?
   publicContactRole     String?

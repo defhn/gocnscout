@@ -122,14 +122,21 @@ export default function ContactPage() {
                 <AntiSpamFields />
 
                 <div className="grid gap-1">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Inquiry Department</label>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Inquiry Category (买家 / 供应商分类)
+                  </label>
                   <select name="type" className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:border-teal-500 focus:ring-1 focus:ring-teal-500/20">
-                    <option value="GENERAL">General Sourcing Support</option>
-                    <option value="DATA_LICENSE">Enterprise Data License</option>
-                    <option value="CUSTOM_SHORTLIST">Custom Supplier Shortlist</option>
-                    <option value="REPORT_PURCHASE">Report Purchase Inquiry</option>
-                    <option value="BILLING_SUPPORT">Stripe Billing Support</option>
-                    <option value="DATA_REMOVAL">Directory Correction/Removal</option>
+                    <optgroup label="For Chinese Suppliers / 供应商入驻与纠错">
+                      <option value="SUPPLIER_LISTING">Verified Directory Listing ($39 / $99)</option>
+                      <option value="DATA_REMOVAL">Directory Correction / Data Removal</option>
+                    </optgroup>
+                    <optgroup label="For Overseas Buyers / 买家背调与采购服务">
+                      <option value="REPORT_PURCHASE">Supplier Verification &amp; Risk Report ($39–$249)</option>
+                      <option value="CUSTOM_SHORTLIST">Custom Supplier Shortlist</option>
+                      <option value="DATA_LICENSE">Enterprise Data License</option>
+                      <option value="GENERAL">General Sourcing Support</option>
+                      <option value="BILLING_SUPPORT">Stripe Billing Support</option>
+                    </optgroup>
                   </select>
                 </div>
 

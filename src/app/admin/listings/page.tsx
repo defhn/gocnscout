@@ -1,5 +1,9 @@
 import { AdminListingsClient, type AdminListingItem } from "@/components/listings/admin-listings-client";
-import type { FactoryImageItem, FeaturedProductItem } from "@/config/supplier-listing";
+import type {
+  FactoryImageItem,
+  FeaturedProductItem,
+  VerificationDocItem,
+} from "@/config/supplier-listing";
 import { prisma } from "@/lib/db";
 import { findCandidateSuppliersForOrder } from "@/server/listings/repository";
 import { createPrivateDownloadUrl } from "@/server/storage";
@@ -19,19 +23,29 @@ export default async function AdminListingsPage() {
 
   const initialItems: AdminListingItem[] = await Promise.all(
     orders.map(async (order) => {
-      const [candidates, licensePreviewUrl] = await Promise.all([
+      const rawDocs = Array.isArray(order.verificationDocsJson)
+        ? (order.verificationDocsJson as unknown as VerificationDocItem[])
+        : [];
+      const [candidates, licensePreviewUrl, verificationDocPreviews] = await Promise.all([
         order.status === "SUBMITTED" || order.status === "IN_REVIEW" || order.status === "FREE_QUEUED"
           ? findCandidateSuppliersForOrder(order)
           : Promise.resolve([]),
         order.licensePrivateFileKey
           ? createPrivateDownloadUrl(order.licensePrivateFileKey).catch(() => null)
           : Promise.resolve(null),
+        Promise.all(
+          rawDocs.map(async (doc) => ({
+            ...doc,
+            previewUrl: await createPrivateDownloadUrl(doc.key).catch(() => null),
+          })),
+        ),
       ]);
 
       return {
         id: order.id,
         tier: order.tier,
         status: order.status,
+        publishedAt: order.publishedAt ? order.publishedAt.toISOString() : null,
         amountUsdCents: order.amountUsdCents,
         billingEmail: order.billingEmail,
         companyNameEn: order.companyNameEn,
@@ -47,6 +61,7 @@ export default async function AdminListingsPage() {
         tradeModes: order.tradeModes,
         exportMarkets: order.exportMarkets,
         certifications: order.certifications,
+        certificationsVerified: order.certificationsVerified,
         logoUrl: order.logoUrl,
         factoryImagesJson: Array.isArray(order.factoryImagesJson)
           ? (order.factoryImagesJson as unknown as FactoryImageItem[])
@@ -67,6 +82,7 @@ export default async function AdminListingsPage() {
         supplier: order.supplier,
         candidates,
         licensePreviewUrl,
+        verificationDocPreviews,
       };
     }),
   );

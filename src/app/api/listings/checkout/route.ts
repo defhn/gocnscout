@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getPaidListingPlan } from "@/config/supplier-listing";
 import { absoluteUrl } from "@/lib/utils";
+import { captureServerEvent } from "@/server/analytics/posthog";
 import { attachListingCheckoutSession, createPaidListingDraftOrder } from "@/server/listings/repository";
 import { stripe } from "@/server/stripe";
 
@@ -47,6 +48,15 @@ export async function GET(request: Request) {
     if (session.id) {
       await attachListingCheckoutSession(draft.id, session.id);
     }
+
+    await captureServerEvent({
+      distinctId: draft.id,
+      event: "supplier_listing_checkout_started",
+      properties: {
+        tier: plan.code,
+        amount_usd: plan.amountUsdCents / 100,
+      },
+    });
 
     return NextResponse.redirect(session.url || absoluteUrl("/get-listed"));
   } catch (error) {

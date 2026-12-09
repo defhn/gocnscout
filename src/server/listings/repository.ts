@@ -270,6 +270,7 @@ export async function approveListingOrderAndSyncSupplier(input: {
   orderId: string;
   reviewerId: string;
   existingSupplierId?: string;
+  certificationsVerified?: boolean;
   reviewNotes?: string;
   customSlug?: string;
   seoTitle?: string;
@@ -389,6 +390,7 @@ export async function approveListingOrderAndSyncSupplier(input: {
     companyBioEn: order.companyBioEn || null,
     exportMarkets: order.exportMarkets,
     certifications: order.certifications,
+    certificationsVerified: Boolean(input.certificationsVerified) && order.certifications.length > 0,
     factoryImagesJson:
       order.tier === "VERIFIED_PROFILE" && order.factoryImagesJson
         ? (order.factoryImagesJson as Prisma.InputJsonValue)
@@ -429,9 +431,10 @@ export async function approveListingOrderAndSyncSupplier(input: {
         citySlug: effectiveCitySlug,
         industrySlug: effectiveIndustrySlug,
         reviewerId: input.reviewerId,
+        certificationsVerified: Boolean(input.certificationsVerified) && order.certifications.length > 0,
         reviewNotes: input.reviewNotes || order.reviewNotes,
         reviewedAt: now,
-        publishedAt: now,
+        publishedAt: order.publishedAt || now,
         expiresAt,
       },
     });

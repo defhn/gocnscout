@@ -4,6 +4,7 @@ import { env } from "@/lib/env";
 import { prisma } from "@/lib/db";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { getCurrentAppUser } from "@/server/auth";
+import { captureServerEvent } from "@/server/analytics/posthog";
 import { sendTransactionalEmail } from "@/server/email";
 import { detectInquirySpam } from "@/server/inquiries/anti-spam";
 
@@ -96,6 +97,16 @@ export async function POST(request: Request) {
       companyName: parsed.companyName,
       message: parsed.message,
       userId: user?.id,
+    },
+  });
+
+  await captureServerEvent({
+    distinctId: user?.id || parsed.email,
+    event: "inquiry_submitted",
+    properties: {
+      inquiry_type: parsed.type,
+      audience: parsed.type.startsWith("SUPPLIER_") || parsed.type === "DATA_REMOVAL" ? "SUPPLIER" : "BUYER",
+      source_path: redirectTo,
     },
   });
 

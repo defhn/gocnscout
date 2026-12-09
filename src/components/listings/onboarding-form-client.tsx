@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   AlertCircle,
   CheckCircle2,
+  FileText,
   FileUp,
   ImagePlus,
   Loader2,
@@ -15,7 +16,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
+import { CHINA_PROVINCES, getCitiesForProvince } from "@/config/china-regions";
 import {
+  CERTIFICATION_OPTIONS,
   COMPANY_SIZE_OPTIONS,
   COMPANY_TYPE_OPTIONS,
   EXPORT_MARKET_OPTIONS,
@@ -23,13 +26,16 @@ import {
   TRADE_MODE_OPTIONS,
   type FactoryImageItem,
   type FeaturedProductItem,
+  type VerificationDocItem,
 } from "@/config/supplier-listing";
 import { decodeChineseUscc } from "@/lib/tools/uscc-decoder";
+import { trackEvent } from "@/lib/analytics/posthog";
 
 export type OnboardingInitialOrder = {
   id: string;
   tier: "VERIFIED_STANDARD" | "VERIFIED_PROFILE";
   status: string;
+  isIdentityLocked?: boolean;
   companyNameCn: string | null;
   companyNameEn: string | null;
   uscc: string | null;
@@ -52,6 +58,7 @@ export type OnboardingInitialOrder = {
   factoryImages: FactoryImageItem[];
   featuredProducts: FeaturedProductItem[];
   licensePrivateFileKey: string | null;
+  verificationDocs?: VerificationDocItem[];
   publicContactLabel: string | null;
   publicContactRole: string | null;
   publicSalesEmail: string | null;
@@ -65,21 +72,43 @@ export function OnboardingFormClient({
   order,
   sessionId,
   manageToken,
+  industryOptions = [],
 }: {
   order: OnboardingInitialOrder;
   sessionId?: string;
   manageToken?: string;
+  industryOptions?: string[];
 }) {
   const isProfileTier = order.tier === "VERIFIED_PROFILE";
+  const isIdentityLocked = Boolean(order.isIdentityLocked);
+
+  const initialProvince = order.province || "";
+  const initialCityList = getCitiesForProvince(initialProvince);
+  const initialCityInList = initialCityList.some((c) => c.value === order.city);
+  const initialIndustryInList = Boolean(order.industryName && industryOptions.includes(order.industryName));
 
   const [companyNameCn, setCompanyNameCn] = useState(order.companyNameCn || "");
   const [companyNameEn, setCompanyNameEn] = useState(order.companyNameEn || "");
   const [uscc, setUscc] = useState(order.uscc || "");
   const [officialWebsiteUrl, setOfficialWebsiteUrl] = useState(order.officialWebsiteUrl || "");
-  const [province, setProvince] = useState(order.province || "");
-  const [city, setCity] = useState(order.city || "");
+  const [province, setProvince] = useState(initialProvince);
+  const [city, setCity] = useState(
+    !order.city ? "" : initialCityInList ? order.city : "__OTHER__",
+  );
+  const [customCity, setCustomCity] = useState(
+    order.city && !initialCityInList ? order.city : "",
+  );
   const [registeredAddressEn, setRegisteredAddressEn] = useState(order.registeredAddressEn || "");
-  const [industryName, setIndustryName] = useState(order.industryName || "");
+  const [industryName, setIndustryName] = useState(
+    !order.industryName
+      ? ""
+      : industryOptions.length === 0 || initialIndustryInList
+        ? order.industryName
+        : "__OTHER__",
+  );
+  const [customIndustry, setCustomIndustry] = useState(
+    order.industryName && industryOptions.length > 0 && !initialIndustryInList ? order.industryName : "",
+  );
   const [companyTypeEn, setCompanyTypeEn] = useState(order.companyTypeEn || COMPANY_TYPE_OPTIONS[0]);
   const [companySizeEn, setCompanySizeEn] = useState(order.companySizeEn || "");
   const [foundedYear, setFoundedYear] = useState(order.foundedYear ? String(order.foundedYear) : "");
@@ -89,12 +118,25 @@ export function OnboardingFormClient({
   const [keywordsInput, setKeywordsInput] = useState((order.productKeywordsEn || []).join(", "));
   const [companyBioEn, setCompanyBioEn] = useState(order.companyBioEn || "");
   const [exportMarkets, setExportMarkets] = useState<string[]>(order.exportMarkets || []);
-  const [certificationsInput, setCertificationsInput] = useState((order.certifications || []).join(", "));
+
+  const initialPresetCerts = (order.certifications || []).filter((c) =>
+    (CERTIFICATION_OPTIONS as readonly string[]).includes(c),
+  );
+  const initialCustomCerts = (order.certifications || []).filter(
+    (c) => !(CERTIFICATION_OPTIONS as readonly string[]).includes(c),
+  );
+  const [selectedCerts, setSelectedCerts] = useState<string[]>(initialPresetCerts);
+  const [customCertsInput, setCustomCertsInput] = useState(initialCustomCerts.join(", "));
 
   const [logoUrl, setLogoUrl] = useState(order.logoUrl || "");
   const [factoryImages, setFactoryImages] = useState<FactoryImageItem[]>(order.factoryImages || []);
   const [featuredProducts, setFeaturedProducts] = useState<FeaturedProductItem[]>(order.featuredProducts || []);
-  const [licensePrivateFileKey, setLicensePrivateFileKey] = useState(order.licensePrivateFileKey || "");
+  const [verificationDocs, setVerificationDocs] = useState<VerificationDocItem[]>(
+    order.verificationDocs ||
+      (order.licensePrivateFileKey
+        ? [{ key: order.licensePrivateFileKey, fileName: "Business License", kind: "license" }]
+        : []),
+  );
 
   // Strictly optional public business contact
   const [publicContactLabel, setPublicContactLabel] = useState(order.publicContactLabel || "");
@@ -113,6 +155,7 @@ export function OnboardingFormClient({
   const [submitted, setSubmitted] = useState(order.status === "SUBMITTED");
 
   const usccCheck = useMemo(() => (uscc.trim() ? decodeChineseUscc(uscc) : null), [uscc]);
+  const cityOptions = useMemo(() => getCitiesForProvince(province), [province]);
   const anyContactEntered = hasAnyPublicContact({
     publicContactLabel,
     publicContactRole,
@@ -129,7 +172,7 @@ export function OnboardingFormClient({
     }
   }
 
-  async function uploadFile(file: File, kind: "logo" | "factory" | "product" | "license") {
+  async function uploadFile(file: File, kind: "logo" | "factory" | "product" | "license" | "certificate") {
     setError(null);
     setUploadingKind(kind);
     try {
@@ -145,12 +188,31 @@ export function OnboardingFormClient({
         setError(json.error || "File upload failed.");
         return null;
       }
-      return json as { key: string; url?: string };
+      return json as { key: string; url?: string; fileName?: string; kind?: string };
     } catch {
       setError("Network error while uploading file.");
       return null;
     } finally {
       setUploadingKind(null);
+    }
+  }
+
+  async function handleMultiDocUpload(files: FileList | null, kind: "license" | "certificate") {
+    if (!files || files.length === 0) return;
+    const remaining = Math.max(0, 8 - verificationDocs.length);
+    const list = Array.from(files).slice(0, remaining);
+    for (const file of list) {
+      const uploaded = await uploadFile(file, kind);
+      if (uploaded?.key) {
+        setVerificationDocs((prev) => [
+          ...prev,
+          {
+            key: uploaded.key,
+            fileName: uploaded.fileName || file.name,
+            kind,
+          },
+        ]);
+      }
     }
   }
 
@@ -160,16 +222,18 @@ export function OnboardingFormClient({
     setSubmitting(true);
 
     try {
+      const finalCity = city === "__OTHER__" ? customCity.trim() : city;
+      const finalIndustry = industryName === "__OTHER__" ? customIndustry.trim() : industryName;
       const productKeywordsEn = keywordsInput
         .split(/[,，\n]+/)
         .map((s) => s.trim())
         .filter(Boolean)
         .slice(0, 20);
-      const certifications = certificationsInput
+      const customCerts = customCertsInput
         .split(/[,，\n]+/)
         .map((s) => s.trim())
-        .filter(Boolean)
-        .slice(0, 20);
+        .filter(Boolean);
+      const certifications = Array.from(new Set([...selectedCerts, ...customCerts])).slice(0, 20);
 
       const res = await fetch("/api/listings/onboarding/submit", {
         method: "POST",
@@ -182,9 +246,9 @@ export function OnboardingFormClient({
           uscc,
           officialWebsiteUrl,
           province,
-          city,
+          city: finalCity,
           registeredAddressEn,
-          industryName,
+          industryName: finalIndustry,
           companyTypeEn,
           companySizeEn,
           foundedYear,
@@ -200,7 +264,8 @@ export function OnboardingFormClient({
           featuredProducts: isProfileTier
             ? featuredProducts.filter((p) => p.name.trim().length > 0)
             : [],
-          licensePrivateFileKey: licensePrivateFileKey || undefined,
+          licensePrivateFileKey: verificationDocs.find((d) => d.kind === "license")?.key || undefined,
+          verificationDocs,
           publicContactLabel: anyContactEntered ? publicContactLabel : undefined,
           publicContactRole: anyContactEntered ? publicContactRole : undefined,
           publicSalesEmail: anyContactEntered ? publicSalesEmail : undefined,
@@ -217,6 +282,12 @@ export function OnboardingFormClient({
         return;
       }
       setSubmitted(true);
+      trackEvent("listing_onboarding_submitted", {
+        tier: order.tier,
+        is_re_review: isIdentityLocked,
+        contact_opt_in: anyContactEntered && contactDisplayConsent,
+        docs_count: verificationDocs.length,
+      });
     } catch {
       setError("Network error while submitting profile.");
     } finally {
@@ -229,12 +300,14 @@ export function OnboardingFormClient({
       <div className="rounded-2xl border border-teal-200 bg-teal-50 p-6 md:p-8 space-y-4">
         <div className="flex items-center gap-2 text-lg font-extrabold text-teal-950">
           <CheckCircle2 className="h-6 w-6 text-teal-600" />
-          Profile Submitted — 48-Hour Editorial Verification Started (资料已提交，进入 48 小时人工核验)
+          {isIdentityLocked
+            ? "Profile Update Submitted for Re-Review (修改已提交复审，审核通过前前台保持原版本)"
+            : "Profile Submitted — 48-Hour Editorial Verification Started (资料已提交，进入 48 小时人工核验)"}
         </div>
         <p className="text-sm text-teal-900 leading-relaxed">
-          Our analyst team is verifying your 18-digit USCC, official domain consistency, and checking for any existing
-          directory record to merge. Once approved, we will email your live manufacturer URL to your private billing
-          email.
+          {isIdentityLocked
+            ? "Your live manufacturer page remains online with the previously verified version while our editorial desk reviews your updated products, photos, or certificates within 48 hours."
+            : "Our analyst team is verifying your 18-digit USCC, official domain consistency, and any uploaded certificates. Once approved, we will email your live manufacturer URL to your private billing email."}
         </p>
         {order.liveSlug ? (
           <p className="text-sm font-semibold text-teal-900">
@@ -267,6 +340,23 @@ export function OnboardingFormClient({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-8">
+      {/* L1 Identity Lock Banner when already published */}
+      {isIdentityLocked ? (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950 space-y-1">
+          <div className="font-bold flex items-center gap-1.5">
+            <Lock className="h-4 w-4 text-amber-700" />
+            Core Identity Locked After Verification (核心主体与官网已审核锁定)
+          </div>
+          <p className="leading-relaxed">
+            To protect buyer trust, verified legal company name, 18-digit USCC, official website domain, province/city,
+            and primary industry cannot be self-edited after approval. You may still update your company bio, products,
+            factory photos, or upload new certificates below — updates will be re-reviewed within 48 hours before
+            updating your live page. Need to change your legal name or domain? Email{" "}
+            <strong>gerry@gocnscout.com</strong>.
+          </p>
+        </div>
+      ) : null}
+
       {/* Section A: Corporate Identity */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
         <div className="border-b border-slate-100 pb-3">
@@ -283,6 +373,8 @@ export function OnboardingFormClient({
             Company Name (English) / 企业英文名称 *
             <Input
               required
+              disabled={isIdentityLocked}
+              className={isIdentityLocked ? "bg-slate-100 cursor-not-allowed" : ""}
               value={companyNameEn}
               onChange={(e) => setCompanyNameEn(e.target.value)}
               placeholder="e.g. Ningbo Jind Cosmetics Ltd."
@@ -292,6 +384,8 @@ export function OnboardingFormClient({
             Legal Company Name (Chinese) / 企业中文法定全称 *
             <Input
               required
+              disabled={isIdentityLocked}
+              className={isIdentityLocked ? "bg-slate-100 cursor-not-allowed" : ""}
               value={companyNameCn}
               onChange={(e) => setCompanyNameCn(e.target.value)}
               placeholder="例如：宁波金蒂化妆品有限公司"
@@ -301,16 +395,25 @@ export function OnboardingFormClient({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
-            18-Digit USCC / 统一社会信用代码 *
+            18-Digit USCC / 统一社会信用代码（输入后自动匹配省市） *
             <Input
               required
+              disabled={isIdentityLocked}
+              className={isIdentityLocked ? "bg-slate-100 cursor-not-allowed" : ""}
               value={uscc}
               onChange={(e) => {
                 setUscc(e.target.value);
                 const decoded = decodeChineseUscc(e.target.value);
-                if (decoded.overallValid && decoded.region) {
-                  if (!province && decoded.region.provinceEn) setProvince(decoded.region.provinceEn);
-                  if (!city && decoded.region.cityEn) setCity(decoded.region.cityEn);
+                if (decoded.overallValid && decoded.region?.provinceEn) {
+                  setProvince(decoded.region.provinceEn);
+                  const list = getCitiesForProvince(decoded.region.provinceEn);
+                  if (decoded.region.cityEn && list.some((c) => c.value === decoded.region?.cityEn)) {
+                    setCity(decoded.region.cityEn);
+                    setCustomCity("");
+                  } else if (decoded.region.cityEn) {
+                    setCity("__OTHER__");
+                    setCustomCity(decoded.region.cityEn);
+                  }
                 }
               }}
               placeholder="91330206XXXXXXXXXX"
@@ -329,9 +432,11 @@ export function OnboardingFormClient({
           </label>
 
           <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
-            Official Website URL / 企业官网（将发布为可点击外链） *
+            Official Website URL / 企业官网（将发布为可抓取外链） *
             <Input
               required
+              disabled={isIdentityLocked}
+              className={isIdentityLocked ? "bg-slate-100 cursor-not-allowed" : ""}
               value={officialWebsiteUrl}
               onChange={(e) => setOfficialWebsiteUrl(e.target.value)}
               placeholder="https://www.yourcompany.com"
@@ -341,21 +446,93 @@ export function OnboardingFormClient({
 
         <div className="grid gap-4 sm:grid-cols-3">
           <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
-            Province / 省份 *
-            <Input required value={province} onChange={(e) => setProvince(e.target.value)} placeholder="Zhejiang" />
+            Province / 省市自治区 *
+            <select
+              required
+              disabled={isIdentityLocked}
+              className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 disabled:bg-slate-100 disabled:cursor-not-allowed"
+              value={province}
+              onChange={(e) => {
+                setProvince(e.target.value);
+                setCity("");
+                setCustomCity("");
+              }}
+            >
+              <option value="">Select province / 请选择省份...</option>
+              {CHINA_PROVINCES.map((p) => (
+                <option key={p.value} value={p.value}>
+                  {p.value} ({p.labelZh})
+                </option>
+              ))}
+            </select>
           </label>
+
           <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
-            City / 城市 *
-            <Input required value={city} onChange={(e) => setCity(e.target.value)} placeholder="Ningbo" />
+            City / 所在城市 *
+            <select
+              required
+              disabled={isIdentityLocked || !province}
+              className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 disabled:bg-slate-100 disabled:cursor-not-allowed"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+            >
+              <option value="">{province ? "Select city / 请选择城市..." : "Select province first"}</option>
+              {cityOptions.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.value} ({c.labelZh})
+                </option>
+              ))}
+              <option value="__OTHER__">Other / 其他城市</option>
+            </select>
+            {city === "__OTHER__" ? (
+              <Input
+                required
+                disabled={isIdentityLocked}
+                value={customCity}
+                onChange={(e) => setCustomCity(e.target.value)}
+                placeholder="Enter city name (e.g. Kunshan)"
+              />
+            ) : null}
           </label>
+
           <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
             Primary Industry / 所属行业 *
-            <Input
-              required
-              value={industryName}
-              onChange={(e) => setIndustryName(e.target.value)}
-              placeholder="e.g. Cosmetics & Personal Care"
-            />
+            {industryOptions.length > 0 ? (
+              <>
+                <select
+                  required
+                  disabled={isIdentityLocked}
+                  className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 disabled:bg-slate-100 disabled:cursor-not-allowed"
+                  value={industryName}
+                  onChange={(e) => setIndustryName(e.target.value)}
+                >
+                  <option value="">Select industry / 请选择行业...</option>
+                  {industryOptions.map((ind) => (
+                    <option key={ind} value={ind}>
+                      {ind}
+                    </option>
+                  ))}
+                  <option value="__OTHER__">Other / 其他行业</option>
+                </select>
+                {industryName === "__OTHER__" ? (
+                  <Input
+                    required
+                    disabled={isIdentityLocked}
+                    value={customIndustry}
+                    onChange={(e) => setCustomIndustry(e.target.value)}
+                    placeholder="Enter industry name"
+                  />
+                ) : null}
+              </>
+            ) : (
+              <Input
+                required
+                disabled={isIdentityLocked}
+                value={industryName}
+                onChange={(e) => setIndustryName(e.target.value)}
+                placeholder="e.g. Beauty & Personal Care"
+              />
+            )}
           </label>
         </div>
 
@@ -421,41 +598,77 @@ export function OnboardingFormClient({
           </label>
         </div>
 
-        {/* Optional Private Business License Upload */}
-        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 space-y-2">
-          <div className="flex items-center justify-between gap-2">
+        {/* Multi-file Private Verification Documents (License + Certificates) */}
+        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="text-xs font-bold text-slate-800">
-                Business License Scan (Optional · Internal Verification Only / 营业执照副本选填，仅后台核验绝不公开)
+                Private Verification Documents ({verificationDocs.length}/8 · Internal Audit Only / 营业执照与认证证书多文件上传，仅后台核验绝不公开)
               </div>
-              <p className="text-[11px] text-slate-500">
-                Optional if your official website footer already matches your Chinese legal entity. Stored in private
-                encrypted bucket.
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Upload your Business License (optional) and any ISO / CE / UL / BSCI / FDA certificates (supports multiple PDF/JPG/PNG files, max 8MB each) to earn the <strong>Certificates Reviewed</strong> badge.
               </p>
             </div>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">
-              {uploadingKind === "license" ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <FileUp className="h-3.5 w-3.5" />
-              )}
-              <span>{licensePrivateFileKey ? "Replace File" : "Upload License"}</span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp,application/pdf"
-                className="hidden"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  const uploaded = await uploadFile(file, "license");
-                  if (uploaded?.key) setLicensePrivateFileKey(uploaded.key);
-                }}
-              />
-            </label>
+            {verificationDocs.length < 8 ? (
+              <div className="flex flex-wrap gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                  {uploadingKind === "license" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <FileUp className="h-3.5 w-3.5" />
+                  )}
+                  <span>Upload License</span>
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                    className="hidden"
+                    onChange={(e) => handleMultiDocUpload(e.target.files, "license")}
+                  />
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-teal-300 bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-800 hover:bg-teal-100">
+                  {uploadingKind === "certificate" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <FileUp className="h-3.5 w-3.5" />
+                  )}
+                  <span>Upload Certificates (Multi)</span>
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                    className="hidden"
+                    onChange={(e) => handleMultiDocUpload(e.target.files, "certificate")}
+                  />
+                </label>
+              </div>
+            ) : null}
           </div>
-          {licensePrivateFileKey ? (
-            <div className="text-[11px] font-semibold text-teal-700">
-              ✓ License file securely uploaded to private verification storage.
+
+          {verificationDocs.length > 0 ? (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {verificationDocs.map((doc, idx) => (
+                <div
+                  key={`${doc.key}-${idx}`}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileText className="h-4 w-4 text-teal-600 shrink-0" />
+                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-700 shrink-0">
+                      {doc.kind}
+                    </span>
+                    <span className="truncate font-medium text-slate-800">{doc.fileName}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setVerificationDocs((prev) => prev.filter((_, i) => i !== idx))}
+                    className="text-slate-400 hover:text-rose-600 p-1"
+                    aria-label="Remove document"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
             </div>
           ) : null}
         </div>
@@ -480,23 +693,41 @@ export function OnboardingFormClient({
           />
         </label>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
-            Product Keywords (comma separated) / 产品关键词（逗号分隔）
-            <Input
-              value={keywordsInput}
-              onChange={(e) => setKeywordsInput(e.target.value)}
-              placeholder="OEM Lipstick, Eyeshadow Palette, Private Label Cosmetics"
-            />
-          </label>
-          <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
-            Certifications (comma separated) / 体系与产品认证
-            <Input
-              value={certificationsInput}
-              onChange={(e) => setCertificationsInput(e.target.value)}
-              placeholder="ISO 22716, GMPC, BSCI, FDA Registered"
-            />
-          </label>
+        <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
+          Product Keywords (comma separated) / 产品关键词（逗号分隔）
+          <Input
+            value={keywordsInput}
+            onChange={(e) => setKeywordsInput(e.target.value)}
+            placeholder="OEM Lipstick, Eyeshadow Palette, Private Label Cosmetics"
+          />
+        </label>
+
+        {/* Certifications Quick-Select + Custom */}
+        <div className="space-y-2">
+          <div className="text-xs font-semibold text-slate-700">
+            Certifications / 体系与产品认证（勾选后可在上方上传对应证书 PDF/图片供审核打标）
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {CERTIFICATION_OPTIONS.map((cert) => (
+              <button
+                key={cert}
+                type="button"
+                onClick={() => toggleArrayValue(selectedCerts, cert, setSelectedCerts)}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                  selectedCerts.includes(cert)
+                    ? "border-teal-600 bg-teal-50 text-teal-800"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                }`}
+              >
+                {cert}
+              </button>
+            ))}
+          </div>
+          <Input
+            value={customCertsInput}
+            onChange={(e) => setCustomCertsInput(e.target.value)}
+            placeholder="Other certifications (comma separated, e.g. IATF 16949, Halal, Kosher)"
+          />
         </div>
 
         <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
@@ -601,17 +832,21 @@ export function OnboardingFormClient({
                 {factoryImages.length < 10 ? (
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-teal-300 bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-800 hover:bg-teal-100">
                     {uploadingKind === "factory" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}
-                    <span>Add Photo</span>
+                    <span>Add Photos</span>
                     <input
                       type="file"
+                      multiple
                       accept="image/jpeg,image/png,image/webp"
                       className="hidden"
                       onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        const uploaded = await uploadFile(file, "factory");
-                        if (uploaded?.url) {
-                          setFactoryImages((prev) => [...prev, { key: uploaded.key, url: uploaded.url!, caption: "" }]);
+                        const files = e.target.files;
+                        if (!files) return;
+                        const remaining = Math.max(0, 10 - factoryImages.length);
+                        for (const file of Array.from(files).slice(0, remaining)) {
+                          const uploaded = await uploadFile(file, "factory");
+                          if (uploaded?.url) {
+                            setFactoryImages((prev) => [...prev, { key: uploaded.key, url: uploaded.url!, caption: "" }]);
+                          }
                         }
                       }}
                     />
@@ -889,7 +1124,7 @@ export function OnboardingFormClient({
         <div className="pt-2">
           <Button type="submit" disabled={submitting || Boolean(uploadingKind)} className="h-11 px-6">
             {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            Submit for 48-Hour Verification
+            {isIdentityLocked ? "Submit Updates for 48-Hour Re-Review" : "Submit for 48-Hour Verification"}
           </Button>
         </div>
       </section>

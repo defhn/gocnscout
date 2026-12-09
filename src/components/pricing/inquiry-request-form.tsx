@@ -1,17 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Lock, MessageCircle, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, BadgeCheck, CheckCircle2, Lock, MessageCircle, ShieldCheck } from "lucide-react";
 import { AntiSpamFields } from "@/components/forms/anti-spam-fields";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { WHATSAPP_URL } from "@/config/community";
+import { trackEvent } from "@/lib/analytics/posthog";
 
 export type ServiceOptionItem = {
   value: string;
   query: string;
   label: string;
 };
+
+export const SUPPLIER_SERVICE_OPTIONS: ServiceOptionItem[] = [
+  { value: "SUPPLIER_VERIFIED_STANDARD", query: "VERIFIED_STANDARD", label: "Verified Standard Listing ($39 early bird / $69 yr)" },
+  { value: "SUPPLIER_VERIFIED_PROFILE", query: "VERIFIED_PROFILE", label: "Verified Manufacturer Profile ($99 early bird / $149 yr)" },
+  { value: "SUPPLIER_CORRECTION", query: "DATA_REMOVAL", label: "Directory Record Update / Opt-Out Request" },
+];
 
 export const INQUIRY_SERVICE_OPTIONS: ServiceOptionItem[] = [
   { value: "HUMAN_REVIEW_BASIC_IDENTITY_39", query: "BASIC_IDENTITY_39", label: "Basic Identity Check ($39 · 12–24h)" },
@@ -37,7 +45,9 @@ export function InquiryRequestForm({
   const initialOption =
     INQUIRY_SERVICE_OPTIONS.find((item) => item.query === defaultServiceQuery) ?? INQUIRY_SERVICE_OPTIONS[0];
 
+  const [audienceTab, setAudienceTab] = useState<"BUYER" | "SUPPLIER">("BUYER");
   const [selectedValue, setSelectedValue] = useState(initialOption.value);
+  const activeOptions = audienceTab === "SUPPLIER" ? SUPPLIER_SERVICE_OPTIONS : INQUIRY_SERVICE_OPTIONS;
   const [submitted, setSubmitted] = useState(initiallySubmitted);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -76,6 +86,10 @@ export function InquiryRequestForm({
         return;
       }
       setSubmitted(true);
+      trackEvent("inquiry_form_submitted", {
+        audience: audienceTab,
+        service_type: selectedValue,
+      });
       formEl.reset();
     } catch {
       setErrorMsg("Network error. Please check your connection and try again.");
@@ -109,15 +123,63 @@ export function InquiryRequestForm({
 
       <form action="/api/inquiries" method="post" onSubmit={handleSubmit} className="grid gap-4">
         <input type="hidden" name="redirectTo" value={redirectTo} />
+
+        {/* Two-tier Audience Switcher: Suppliers vs Buyers */}
+        <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setAudienceTab("SUPPLIER");
+              setSelectedValue(SUPPLIER_SERVICE_OPTIONS[0].value);
+            }}
+            className={`rounded-lg px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
+              audienceTab === "SUPPLIER"
+                ? "bg-amber-500 text-white shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            For Chinese Suppliers (卖家入驻服务)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAudienceTab("BUYER");
+              setSelectedValue(INQUIRY_SERVICE_OPTIONS[0].value);
+            }}
+            className={`rounded-lg px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
+              audienceTab === "BUYER"
+                ? "bg-teal-600 text-white shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            For Overseas Buyers (买家背调服务)
+          </button>
+        </div>
+
+        {audienceTab === "SUPPLIER" ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 text-amber-950 font-semibold">
+              <BadgeCheck className="h-4 w-4 text-amber-600 shrink-0" />
+              <span>Ready to list your factory now? Use instant self-checkout &amp; USCC verification.</span>
+            </div>
+            <Link
+              href="/get-listed"
+              className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-3 py-1.5 font-bold !text-white hover:bg-amber-700"
+            >
+              Go to /get-listed <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        ) : null}
+
         <label className="grid gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-700">
-          Verification Package
+          {audienceTab === "SUPPLIER" ? "Supplier Service" : "Buyer Verification Package"}
           <select
             name="type"
             value={selectedValue}
             onChange={(e) => setSelectedValue(e.target.value)}
             className="h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
           >
-            {INQUIRY_SERVICE_OPTIONS.map((option) => (
+            {activeOptions.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
