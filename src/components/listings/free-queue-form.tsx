@@ -170,11 +170,11 @@ export function FreeQueueForm({ industryOptions = [] }: { industryOptions?: stri
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
+        <label className="grid min-w-0 gap-1.5 text-xs font-semibold text-slate-700">
           Province / 省市自治区 *
           <select
             required
-            className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900"
+            className="h-10 w-full min-w-0 truncate rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900"
             value={province}
             onChange={(e) => {
               setProvince(e.target.value);
@@ -191,12 +191,12 @@ export function FreeQueueForm({ industryOptions = [] }: { industryOptions?: stri
           </select>
         </label>
 
-        <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
+        <label className="grid min-w-0 gap-1.5 text-xs font-semibold text-slate-700">
           City / 所在城市 *
           <select
             required
             disabled={!province}
-            className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 disabled:bg-slate-100"
+            className="h-10 w-full min-w-0 truncate rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 disabled:bg-slate-100"
             value={city}
             onChange={(e) => setCity(e.target.value)}
           >
@@ -218,13 +218,13 @@ export function FreeQueueForm({ industryOptions = [] }: { industryOptions?: stri
           ) : null}
         </label>
 
-        <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
+        <label className="grid min-w-0 gap-1.5 text-xs font-semibold text-slate-700">
           Primary Industry / 所属行业 *
           {industryOptions.length > 0 ? (
             <>
               <select
                 required
-                className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900"
+                className="h-10 w-full min-w-0 truncate rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900"
                 value={industryName}
                 onChange={(e) => setIndustryName(e.target.value)}
               >
