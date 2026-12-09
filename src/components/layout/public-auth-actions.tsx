@@ -1,20 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Bookmark, MessageCircle } from "lucide-react";
 import { WHATSAPP_URL } from "@/config/community";
 
-export function PublicAuthActions() {
-  const [hasSession, setHasSession] = useState(false);
+const emptySubscribe = () => () => {};
 
-  useEffect(() => {
-    // Detect Clerk's non-HttpOnly client indicator cookie without requiring
-    // ClerkProvider or server dynamic rendering on public SEO pages.
-    if (typeof document !== "undefined") {
-      setHasSession(/(?:^|;\s*)(?:__client_uat=[1-9]|__session=)/.test(document.cookie));
-    }
-  }, []);
+function getClientSessionSnapshot(): boolean {
+  if (typeof document === "undefined") return false;
+  return /(?:^|;\s*)(?:__client_uat=[1-9]|__session=)/.test(document.cookie);
+}
+
+export function PublicAuthActions() {
+  // Detect Clerk's non-HttpOnly client indicator cookie without requiring
+  // ClerkProvider or server dynamic rendering on public SEO pages.
+  const hasSession = useSyncExternalStore(
+    emptySubscribe,
+    getClientSessionSnapshot,
+    () => false,
+  );
 
   return (
     <div className="flex shrink-0 items-center gap-2.5">

@@ -41,7 +41,7 @@ export default async function TemplateSuccessPage({
             sessionId,
             templateCode: product.code,
             amountUsdCents: paidCents,
-            createdUnix: session.created || Math.floor(Date.now() / 1000),
+            createdUnix: session.created || Math.floor(new Date().getTime() / 1000),
           });
         }
       }

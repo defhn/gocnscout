@@ -18,9 +18,12 @@ export function AntiSpamFields() {
   const [jsToken, setJsToken] = useState("");
 
   useEffect(() => {
-    const now = Date.now();
-    setRenderedAt(String(now));
-    setJsToken(computeJsToken(now));
+    const timer = window.setTimeout(() => {
+      const now = Date.now();
+      setRenderedAt(String(now));
+      setJsToken(computeJsToken(now));
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   return (

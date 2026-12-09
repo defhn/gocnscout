@@ -163,22 +163,25 @@ export function OnboardingFormClient({
 
   useEffect(() => {
     if (order.status === "SUBMITTED" || typeof window === "undefined") return;
-    try {
-      const raw = window.localStorage.getItem(draftKey);
-      if (!raw) return;
-      const saved = JSON.parse(raw) as Record<string, unknown>;
-      if (typeof saved.companyBioEn === "string" && !order.companyBioEn) setCompanyBioEn(saved.companyBioEn);
-      if (typeof saved.mainProductsText === "string" && !order.mainProductsText) setMainProductsText(saved.mainProductsText);
-      if (Array.isArray(saved.factoryImages) && factoryImages.length === 0) {
-        setFactoryImages(saved.factoryImages as FactoryImageItem[]);
+    const timer = window.setTimeout(() => {
+      try {
+        const raw = window.localStorage.getItem(draftKey);
+        if (!raw) return;
+        const saved = JSON.parse(raw) as Record<string, unknown>;
+        if (typeof saved.companyBioEn === "string" && !order.companyBioEn) setCompanyBioEn(saved.companyBioEn);
+        if (typeof saved.mainProductsText === "string" && !order.mainProductsText) setMainProductsText(saved.mainProductsText);
+        if (Array.isArray(saved.factoryImages) && factoryImages.length === 0) {
+          setFactoryImages(saved.factoryImages as FactoryImageItem[]);
+        }
+        if (Array.isArray(saved.featuredProducts) && featuredProducts.length === 0) {
+          setFeaturedProducts(saved.featuredProducts as FeaturedProductItem[]);
+        }
+        setDraftRestored(true);
+      } catch {
+        // Ignore malformed local draft
       }
-      if (Array.isArray(saved.featuredProducts) && featuredProducts.length === 0) {
-        setFeaturedProducts(saved.featuredProducts as FeaturedProductItem[]);
-      }
-      setDraftRestored(true);
-    } catch {
-      // Ignore malformed local draft
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
     // Run once on initial mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey]);
