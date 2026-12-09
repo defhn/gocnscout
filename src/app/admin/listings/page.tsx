@@ -62,6 +62,7 @@ export default async function AdminListingsPage() {
         exportMarkets: order.exportMarkets,
         certifications: order.certifications,
         certificationsVerified: order.certificationsVerified,
+        isFeatured: order.isFeatured,
         logoUrl: order.logoUrl,
         factoryImagesJson: Array.isArray(order.factoryImagesJson)
           ? (order.factoryImagesJson as unknown as FactoryImageItem[])

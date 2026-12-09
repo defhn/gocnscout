@@ -5,7 +5,7 @@ import { requireAdminUser } from "@/server/auth";
 import { revalidateListingPublicCaches } from "@/server/listings/repository";
 
 const manageActionSchema = z.object({
-  action: z.enum(["HIDE", "RESTORE", "DELETE"]),
+  action: z.enum(["HIDE", "RESTORE", "DELETE", "TOGGLE_FEATURED"]),
 });
 
 export async function POST(
@@ -39,6 +39,34 @@ export async function POST(
     const slug = order.supplier?.slug || null;
     const citySlug = order.supplier?.citySlug || order.citySlug || null;
     const industrySlug = order.supplier?.industrySlug || order.industrySlug || null;
+
+    if (action === "TOGGLE_FEATURED") {
+      const nextFeatured = !order.isFeatured;
+      await prisma.$transaction(async (tx) => {
+        await tx.supplierListingOrder.update({
+          where: { id: order.id },
+          data: { isFeatured: nextFeatured, reviewerId: user.id, reviewedAt: new Date() },
+        });
+        if (order.supplierId) {
+          await tx.supplier.update({
+            where: { id: order.supplierId },
+            data: { isFeatured: nextFeatured },
+          });
+        }
+        await tx.auditLog.create({
+          data: {
+            userId: user.id,
+            action: nextFeatured ? "SUPPLIER_LISTING_FEATURED" : "SUPPLIER_LISTING_UNFEATURED",
+            entity: "SupplierListingOrder",
+            entityId: order.id,
+            metadata: { supplierId: order.supplierId, slug, isFeatured: nextFeatured },
+          },
+        });
+      });
+
+      revalidateListingPublicCaches({ slug, citySlug, industrySlug });
+      return NextResponse.json({ ok: true, isFeatured: nextFeatured });
+    }
 
     if (action === "HIDE") {
       await prisma.$transaction(async (tx) => {

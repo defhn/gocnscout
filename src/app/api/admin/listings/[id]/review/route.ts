@@ -38,6 +38,7 @@ export async function POST(
         reviewerId: user.id,
         existingSupplierId: data.existingSupplierId,
         certificationsVerified: data.certificationsVerified,
+        isFeatured: data.isFeatured,
         reviewNotes: data.reviewNotes,
         customSlug: data.customSlug,
         seoTitle: data.seoTitle,

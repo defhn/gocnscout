@@ -243,6 +243,7 @@ model Supplier {
   savedEntries      SavedSupplier[]
   profileViews      SupplierProfileView[]
   listingTier       SupplierListingTier?
+  isFeatured        Boolean               @default(false)
   usccLast4         String?
   verifiedAt        DateTime?
   verifiedExpiresAt DateTime?
@@ -282,6 +283,7 @@ model Supplier {
   @@index([lastExhibitionSession])
   @@index([exhibitionSessionCount])
   @@index([listingTier, isPublished])
+  @@index([isFeatured, listingTier, isPublished])
 }
 
 model SupplierPrivateData {
@@ -724,6 +726,7 @@ model SupplierListingOrder {
   exportMarkets         String[]              @default([])
   certifications        String[]              @default([])
   certificationsVerified Boolean              @default(false)
+  isFeatured            Boolean               @default(false)
 
   logoUrl               String?
   factoryImagesJson     Json?

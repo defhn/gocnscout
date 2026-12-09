@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
   CheckCircle2,
   FileText,
   FileUp,
@@ -22,12 +24,14 @@ import {
   COMPANY_SIZE_OPTIONS,
   COMPANY_TYPE_OPTIONS,
   EXPORT_MARKET_OPTIONS,
+  FACTORY_PHOTO_CATEGORIES,
   hasAnyPublicContact,
   TRADE_MODE_OPTIONS,
   type FactoryImageItem,
   type FeaturedProductItem,
   type VerificationDocItem,
 } from "@/config/supplier-listing";
+import { compressImageForUpload } from "@/lib/image-compress";
 import { decodeChineseUscc } from "@/lib/tools/uscc-decoder";
 import { trackEvent } from "@/lib/analytics/posthog";
 
@@ -153,6 +157,60 @@ export function OnboardingFormClient({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(order.status === "SUBMITTED");
+  const [draftRestored, setDraftRestored] = useState(false);
+
+  const draftKey = `gocnscout_listing_draft_${order.id}`;
+
+  useEffect(() => {
+    if (order.status === "SUBMITTED" || typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem(draftKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as Record<string, unknown>;
+      if (typeof saved.companyBioEn === "string" && !order.companyBioEn) setCompanyBioEn(saved.companyBioEn);
+      if (typeof saved.mainProductsText === "string" && !order.mainProductsText) setMainProductsText(saved.mainProductsText);
+      if (Array.isArray(saved.factoryImages) && factoryImages.length === 0) {
+        setFactoryImages(saved.factoryImages as FactoryImageItem[]);
+      }
+      if (Array.isArray(saved.featuredProducts) && featuredProducts.length === 0) {
+        setFeaturedProducts(saved.featuredProducts as FeaturedProductItem[]);
+      }
+      setDraftRestored(true);
+    } catch {
+      // Ignore malformed local draft
+    }
+    // Run once on initial mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey]);
+
+  useEffect(() => {
+    if (submitted || typeof window === "undefined") return;
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          draftKey,
+          JSON.stringify({
+            mainProductsText,
+            companyBioEn,
+            factoryImages,
+            featuredProducts,
+          }),
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [draftKey, submitted, mainProductsText, companyBioEn, factoryImages, featuredProducts]);
+
+  function moveItem<T>(list: T[], from: number, delta: -1 | 1, setter: (next: T[]) => void) {
+    const to = from + delta;
+    if (to < 0 || to >= list.length) return;
+    const copy = [...list];
+    const [picked] = copy.splice(from, 1);
+    copy.splice(to, 0, picked);
+    setter(copy);
+  }
 
   const usccCheck = useMemo(() => (uscc.trim() ? decodeChineseUscc(uscc) : null), [uscc]);
   const cityOptions = useMemo(() => getCitiesForProvince(province), [province]);
@@ -176,8 +234,16 @@ export function OnboardingFormClient({
     setError(null);
     setUploadingKind(kind);
     try {
+      const preparedFile =
+        kind === "logo" || kind === "factory" || kind === "product"
+          ? await compressImageForUpload(file, {
+              maxDimension: kind === "logo" ? 512 : 1600,
+              quality: 0.84,
+            })
+          : file;
+
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", preparedFile);
       form.append("kind", kind);
       if (sessionId) form.append("sessionId", sessionId);
       if (manageToken) form.append("manageToken", manageToken);
@@ -282,6 +348,11 @@ export function OnboardingFormClient({
         return;
       }
       setSubmitted(true);
+      try {
+        window.localStorage.removeItem(draftKey);
+      } catch {
+        // Ignore
+      }
       trackEvent("listing_onboarding_submitted", {
         tier: order.tier,
         is_re_review: isIdentityLocked,
@@ -340,6 +411,13 @@ export function OnboardingFormClient({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-8">
+      {/* Draft Auto-Save Notice */}
+      {draftRestored ? (
+        <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-xs text-teal-900">
+          Restored your unsaved local draft automatically. Edits are auto-saved in this browser while you fill out the form.
+        </div>
+      ) : null}
+
       {/* L1 Identity Lock Banner when already published */}
       {isIdentityLocked ? (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950 space-y-1">
@@ -823,10 +901,10 @@ export function OnboardingFormClient({
               <div className="flex items-center justify-between">
                 <div>
                   <div className="text-xs font-bold text-slate-900">
-                    Factory &amp; Production Photos ({factoryImages.length}/10)
+                    Factory &amp; Production Photos ({factoryImages.length}/10 · Auto-compressed to WebP)
                   </div>
                   <p className="text-[11px] text-slate-500">
-                    Avoid identifiable employee faces in photos to keep your showcase focused on facilities &amp; equipment.
+                    Tag each photo by facility area (Production Line, QC Lab, Warehouse) and add a short English caption. Avoid identifiable employee faces.
                   </p>
                 </div>
                 {factoryImages.length < 10 ? (
@@ -845,7 +923,10 @@ export function OnboardingFormClient({
                         for (const file of Array.from(files).slice(0, remaining)) {
                           const uploaded = await uploadFile(file, "factory");
                           if (uploaded?.url) {
-                            setFactoryImages((prev) => [...prev, { key: uploaded.key, url: uploaded.url!, caption: "" }]);
+                            setFactoryImages((prev) => [
+                              ...prev,
+                              { key: uploaded.key, url: uploaded.url!, category: "Production Line", caption: "" },
+                            ]);
                           }
                         }
                       }}
@@ -855,27 +936,67 @@ export function OnboardingFormClient({
               </div>
 
               {factoryImages.length > 0 ? (
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3">
                   {factoryImages.map((img, idx) => (
-                    <div key={`${img.url}-${idx}`} className="flex items-center gap-3 rounded-xl border border-slate-200 p-2.5">
-                      <img src={img.url} alt="" className="h-14 w-20 rounded-lg object-cover shrink-0 bg-slate-100" />
-                      <Input
-                        value={img.caption || ""}
-                        onChange={(e) => {
-                          const next = [...factoryImages];
-                          next[idx] = { ...next[idx], caption: e.target.value };
-                          setFactoryImages(next);
-                        }}
-                        placeholder="Caption (e.g. Cleanroom Assembly Line)"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setFactoryImages((prev) => prev.filter((_, i) => i !== idx))}
-                        className="p-1.5 text-slate-400 hover:text-rose-600"
-                        aria-label="Remove photo"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                    <div
+                      key={`${img.url}-${idx}`}
+                      className="grid gap-3 sm:grid-cols-[96px_1fr_auto] items-center rounded-xl border border-slate-200 bg-slate-50/40 p-3"
+                    >
+                      <img src={img.url} alt="" className="h-20 w-24 rounded-lg object-cover bg-slate-100 border border-slate-200" />
+                      <div className="grid gap-2 sm:grid-cols-[180px_1fr]">
+                        <select
+                          className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
+                          value={img.category || "Production Line"}
+                          onChange={(e) => {
+                            const next = [...factoryImages];
+                            next[idx] = { ...next[idx], category: e.target.value };
+                            setFactoryImages(next);
+                          }}
+                        >
+                          {FACTORY_PHOTO_CATEGORIES.map((cat) => (
+                            <option key={cat} value={cat}>
+                              {cat}
+                            </option>
+                          ))}
+                        </select>
+                        <Input
+                          value={img.caption || ""}
+                          onChange={(e) => {
+                            const next = [...factoryImages];
+                            next[idx] = { ...next[idx], caption: e.target.value };
+                            setFactoryImages(next);
+                          }}
+                          placeholder="Photo caption (e.g. 100,000-Class Cleanroom Automated Filling Line)"
+                        />
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => moveItem(factoryImages, idx, -1, setFactoryImages)}
+                          className="p-1.5 text-slate-400 hover:text-slate-700 disabled:opacity-30"
+                          aria-label="Move photo up"
+                        >
+                          <ArrowUp className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === factoryImages.length - 1}
+                          onClick={() => moveItem(factoryImages, idx, 1, setFactoryImages)}
+                          className="p-1.5 text-slate-400 hover:text-slate-700 disabled:opacity-30"
+                          aria-label="Move photo down"
+                        >
+                          <ArrowDown className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFactoryImages((prev) => prev.filter((_, i) => i !== idx))}
+                          className="p-1.5 text-slate-400 hover:text-rose-600"
+                          aria-label="Remove photo"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -887,9 +1008,11 @@ export function OnboardingFormClient({
               <div className="flex items-center justify-between">
                 <div>
                   <div className="text-xs font-bold text-slate-900">
-                    Featured Products ({featuredProducts.length}/10)
+                    Featured Products ({featuredProducts.length}/10 · Photo Preview, FOB Price &amp; Specs)
                   </div>
-                  <p className="text-[11px] text-slate-500">Highlight top OEM/ODM SKUs with MOQ and lead time.</p>
+                  <p className="text-[11px] text-slate-500">
+                    Highlight top OEM/ODM SKUs with product photo, photo note, MOQ, FOB price range, customization options, and optional deep link to your product page.
+                  </p>
                 </div>
                 {featuredProducts.length < 10 ? (
                   <Button
@@ -898,7 +1021,17 @@ export function OnboardingFormClient({
                     onClick={() =>
                       setFeaturedProducts((prev) => [
                         ...prev,
-                        { name: "", moq: "", leadTime: "", summary: "", imageUrl: "" },
+                        {
+                          name: "",
+                          moq: "",
+                          leadTime: "",
+                          priceRange: "",
+                          customization: "",
+                          productUrl: "",
+                          imageCaption: "",
+                          summary: "",
+                          imageUrl: "",
+                        },
                       ])
                     }
                   >
@@ -909,16 +1042,101 @@ export function OnboardingFormClient({
 
               {featuredProducts.map((prod, idx) => (
                 <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-700">Product #{idx + 1}</span>
-                    <button
-                      type="button"
-                      onClick={() => setFeaturedProducts((prev) => prev.filter((_, i) => i !== idx))}
-                      className="text-xs text-rose-600 hover:underline inline-flex items-center gap-1"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" /> Remove
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => moveItem(featuredProducts, idx, -1, setFeaturedProducts)}
+                        className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30"
+                        aria-label="Move product up"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === featuredProducts.length - 1}
+                        onClick={() => moveItem(featuredProducts, idx, 1, setFeaturedProducts)}
+                        className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30"
+                        aria-label="Move product down"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFeaturedProducts((prev) => prev.filter((_, i) => i !== idx))}
+                        className="text-xs text-rose-600 hover:underline inline-flex items-center gap-1"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Remove
+                      </button>
+                    </div>
                   </div>
+
+                  {/* Product Photo Preview + Upload */}
+                  <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white p-3">
+                    {prod.imageUrl ? (
+                      <img
+                        src={prod.imageUrl}
+                        alt={prod.name || "Product preview"}
+                        className="h-16 w-20 rounded-lg object-cover border border-slate-200 bg-slate-100 shrink-0"
+                      />
+                    ) : (
+                      <div className="h-16 w-20 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-slate-400 shrink-0">
+                        <ImagePlus className="h-5 w-5" />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-[200px] space-y-1.5">
+                      <Input
+                        value={prod.imageCaption || ""}
+                        onChange={(e) => {
+                          const next = [...featuredProducts];
+                          next[idx] = { ...next[idx], imageCaption: e.target.value };
+                          setFeaturedProducts(next);
+                        }}
+                        placeholder="Photo caption / highlight (e.g. Brushed aluminum tube · matte finish)"
+                      />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100">
+                          {uploadingKind === "product" ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <ImagePlus className="h-3.5 w-3.5" />
+                          )}
+                          <span>{prod.imageUrl ? "Replace Photo" : "Upload Product Photo"}</span>
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              const uploaded = await uploadFile(file, "product");
+                              if (uploaded?.url) {
+                                const next = [...featuredProducts];
+                                next[idx] = { ...next[idx], imageUrl: uploaded.url };
+                                setFeaturedProducts(next);
+                              }
+                            }}
+                          />
+                        </label>
+                        {prod.imageUrl ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = [...featuredProducts];
+                              next[idx] = { ...next[idx], imageUrl: "" };
+                              setFeaturedProducts(next);
+                            }}
+                            className="text-[11px] font-semibold text-rose-600 hover:underline"
+                          >
+                            Remove Photo
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+
                   <div className="grid gap-3 sm:grid-cols-3">
                     <Input
                       value={prod.name}
@@ -930,6 +1148,15 @@ export function OnboardingFormClient({
                       placeholder="Product Name *"
                     />
                     <Input
+                      value={prod.priceRange || ""}
+                      onChange={(e) => {
+                        const next = [...featuredProducts];
+                        next[idx] = { ...next[idx], priceRange: e.target.value };
+                        setFeaturedProducts(next);
+                      }}
+                      placeholder="FOB Price Range (e.g. $1.80 - $2.40/pc)"
+                    />
+                    <Input
                       value={prod.moq || ""}
                       onChange={(e) => {
                         const next = [...featuredProducts];
@@ -938,6 +1165,9 @@ export function OnboardingFormClient({
                       }}
                       placeholder="MOQ (e.g. 1,000 pcs)"
                     />
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-3">
                     <Input
                       value={prod.leadTime || ""}
                       onChange={(e) => {
@@ -947,37 +1177,36 @@ export function OnboardingFormClient({
                       }}
                       placeholder="Lead Time (e.g. 25 days)"
                     />
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-[1fr_auto] items-center">
                     <Input
-                      value={prod.summary || ""}
+                      value={prod.customization || ""}
                       onChange={(e) => {
                         const next = [...featuredProducts];
-                        next[idx] = { ...next[idx], summary: e.target.value };
+                        next[idx] = { ...next[idx], customization: e.target.value };
                         setFeaturedProducts(next);
                       }}
-                      placeholder="Short product specs or customization note..."
+                      placeholder="Customization (e.g. Logo / Packaging / Color)"
                     />
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
-                      <ImagePlus className="h-3.5 w-3.5" />
-                      <span>{prod.imageUrl ? "Change Image" : "Upload Image"}</span>
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        className="hidden"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          const uploaded = await uploadFile(file, "product");
-                          if (uploaded?.url) {
-                            const next = [...featuredProducts];
-                            next[idx] = { ...next[idx], imageUrl: uploaded.url };
-                            setFeaturedProducts(next);
-                          }
-                        }}
-                      />
-                    </label>
+                    <Input
+                      value={prod.productUrl || ""}
+                      onChange={(e) => {
+                        const next = [...featuredProducts];
+                        next[idx] = { ...next[idx], productUrl: e.target.value };
+                        setFeaturedProducts(next);
+                      }}
+                      placeholder="Official Product URL (Optional)"
+                    />
                   </div>
+
+                  <Textarea
+                    rows={2}
+                    value={prod.summary || ""}
+                    onChange={(e) => {
+                      const next = [...featuredProducts];
+                      next[idx] = { ...next[idx], summary: e.target.value };
+                      setFeaturedProducts(next);
+                    }}
+                    placeholder="Detailed specs, materials, test compliance, or packaging notes..."
+                  />
                 </div>
               ))}
             </div>

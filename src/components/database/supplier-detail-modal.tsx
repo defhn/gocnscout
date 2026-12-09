@@ -51,6 +51,9 @@ export type SupplierRow = {
   companyNature: string | null;
   tradeModes: string[];
   exhibitionSessionCount: number | null;
+  listingTier?: string | null;
+  isFeatured?: boolean;
+  logoUrl?: string | null;
   signals: SupplierSignal;
 };
 
@@ -247,19 +250,48 @@ export function SupplierTable({
                   supplier.exhibitionSessionCount
                 );
                 const isSaved = savedIds.has(supplier.id);
+                const isVerifiedListing =
+                  supplier.listingTier === "VERIFIED_STANDARD" || supplier.listingTier === "VERIFIED_PROFILE";
                 return (
                   <tr
                     key={supplier.id}
-                    className="h-[105px] cursor-pointer hover:bg-[#f5f8fc] transition-colors"
+                    className={`h-[105px] cursor-pointer transition-colors ${
+                      isVerifiedListing ? "bg-teal-50/30 hover:bg-teal-50/60" : "hover:bg-[#f5f8fc]"
+                    }`}
                     onClick={() => setSelected(supplier)}
                   >
                     {/* Supplier name */}
                     <td className="h-[105px] px-4 py-2 align-top">
-                      <div className="max-h-[89px] overflow-hidden">
-                        <p className="font-semibold text-slate-950 leading-5 hover:text-teal-600">
+                      <div className="max-h-[92px] overflow-hidden">
+                        {isVerifiedListing ? (
+                          <div className="mb-1 flex flex-wrap items-center gap-1">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                supplier.isFeatured
+                                  ? "bg-amber-100 text-amber-900 border border-amber-300"
+                                  : "bg-teal-600 text-white"
+                              }`}
+                            >
+                              <ShieldCheck className="h-3 w-3" />
+                              {supplier.isFeatured
+                                ? "Featured Verified"
+                                : supplier.listingTier === "VERIFIED_PROFILE"
+                                  ? "Verified Profile"
+                                  : "Identity Reviewed"}
+                            </span>
+                            <Link
+                              href={`/manufacturers/${supplier.slug}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="text-[10px] font-bold text-teal-700 hover:underline"
+                            >
+                              Full Page →
+                            </Link>
+                          </div>
+                        ) : null}
+                        <p className="font-semibold text-slate-950 leading-5 hover:text-teal-600 line-clamp-2">
                           {supplier.exhibitorName}
                         </p>
-                        <p className="mt-1 text-xs text-slate-400">
+                        <p className="mt-0.5 text-xs text-slate-400">
                           {[supplier.city, supplier.province]
                             .filter(Boolean)
                             .join(", ") || "—"}

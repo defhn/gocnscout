@@ -48,6 +48,7 @@ export default async function DatabasePage({
   const foundedYear = stringParam(params.foundedYear);
   const registeredCapital = stringParam(params.registeredCapital);
   const tradeMode = stringParam(params.tradeMode);
+  const verifiedOnly = stringParam(params.verified) === "1";
   const rawPage = Math.max(1, Number(stringParam(params.page) || 1));
   const page = clampSearchPage(rawPage);
   const rawLimit = Number(stringParam(params.limit) || 0);
@@ -69,12 +70,13 @@ export default async function DatabasePage({
   const [results, facets] = await Promise.all([
     searchSuppliersForDatabaseCached({
       q, industry, province, city, companyType, companySize, companyNature,
-      foundedYear, registeredCapital, tradeMode, page, pageSize,
+      foundedYear, registeredCapital, tradeMode, verifiedOnly, page, pageSize,
     }).catch(() => ({ suppliers: [], total: 0, page: 1, pageSize, totalPages: 1 })),
     getDatabaseFacetsCached().catch(() => emptyFacets),
   ]);
 
   const activeFilters = [
+    ["Verified", verifiedOnly ? "Verified Only" : ""],
     ["Industry", industry], ["Province", province], ["City", city],
     ["Company type", companyType], ["Company size", companySize],
     ["Company nature", companyNature], ["Founded year", foundedYear],
@@ -157,6 +159,17 @@ export default async function DatabasePage({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-semibold text-slate-950">Search results</h2>
+                <Link
+                  href={facetHref(currentQuery, "verified", "1")}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-colors ${
+                    verifiedOnly
+                      ? "border-teal-600 bg-teal-600 !text-white"
+                      : "border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100"
+                  }`}
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  Verified Manufacturers Only
+                </Link>
                 {activeFilters.map(([label, value]) => (
                   <Badge key={`${label}-${value}`} className="border-slate-200 bg-slate-50 text-slate-700">
                     {label}: {value}

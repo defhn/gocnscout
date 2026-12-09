@@ -6,17 +6,30 @@ export const SUPPLIER_PRIVACY_POLICY_VERSION = "2026-12-v1";
 export type PaidListingTierCode = "VERIFIED_STANDARD" | "VERIFIED_PROFILE";
 export type SupplierListingTierCode = "FREE_QUEUE" | PaidListingTierCode;
 
+export const FACTORY_PHOTO_CATEGORIES = [
+  "Production Line",
+  "QC & Testing Lab",
+  "Warehouse & Packing",
+  "Factory Exterior",
+  "Showroom & Samples",
+] as const;
+
 export type FactoryImageItem = {
   key?: string;
   url: string;
+  category?: string;
   caption?: string;
 };
 
 export type FeaturedProductItem = {
   name: string;
   imageUrl?: string;
+  imageCaption?: string;
   moq?: string;
   leadTime?: string;
+  priceRange?: string;
+  customization?: string;
+  productUrl?: string;
   summary?: string;
 };
 
@@ -262,7 +275,8 @@ export const freeQueueSchema = z.object({
 export const factoryImageSchema = z.object({
   key: z.string().trim().max(300).optional(),
   url: z.string().trim().url().max(600),
-  caption: z.string().trim().max(160).optional(),
+  category: optionalTrimmed(60),
+  caption: z.string().trim().max(240).optional(),
 });
 
 export const featuredProductSchema = z.object({
@@ -273,9 +287,21 @@ export const featuredProductSchema = z.object({
     .max(600)
     .optional()
     .transform((v) => (v && v.length > 0 ? v : undefined)),
+  imageCaption: optionalTrimmed(180),
   moq: optionalTrimmed(60),
   leadTime: optionalTrimmed(60),
-  summary: optionalTrimmed(300),
+  priceRange: optionalTrimmed(80),
+  customization: optionalTrimmed(120),
+  productUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .optional()
+    .transform((v) => {
+      if (!v) return undefined;
+      return normalizeWebsiteDomain(v).url || undefined;
+    }),
+  summary: optionalTrimmed(400),
 });
 
 export const verificationDocSchema = z.object({
@@ -408,6 +434,7 @@ export const adminReviewSchema = z.object({
   decision: z.enum(["APPROVE", "REQUEST_CHANGES", "REJECT"]),
   existingSupplierId: optionalTrimmed(100),
   certificationsVerified: z.boolean().optional(),
+  isFeatured: z.boolean().optional(),
   reviewNotes: optionalTrimmed(2000),
   rejectionReason: optionalTrimmed(1000),
   customSlug: optionalTrimmed(160),

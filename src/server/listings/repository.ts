@@ -271,6 +271,7 @@ export async function approveListingOrderAndSyncSupplier(input: {
   reviewerId: string;
   existingSupplierId?: string;
   certificationsVerified?: boolean;
+  isFeatured?: boolean;
   reviewNotes?: string;
   customSlug?: string;
   seoTitle?: string;
@@ -383,6 +384,7 @@ export async function approveListingOrderAndSyncSupplier(input: {
       .join(" "),
     isPublished: true,
     listingTier: order.tier === "FREE_QUEUE" ? null : order.tier,
+    isFeatured: order.tier === "FREE_QUEUE" ? false : Boolean(input.isFeatured),
     usccLast4,
     verifiedAt: order.tier === "FREE_QUEUE" ? null : now,
     verifiedExpiresAt: order.tier === "FREE_QUEUE" ? null : expiresAt,
@@ -432,6 +434,7 @@ export async function approveListingOrderAndSyncSupplier(input: {
         industrySlug: effectiveIndustrySlug,
         reviewerId: input.reviewerId,
         certificationsVerified: Boolean(input.certificationsVerified) && order.certifications.length > 0,
+        isFeatured: order.tier === "FREE_QUEUE" ? false : Boolean(input.isFeatured),
         reviewNotes: input.reviewNotes || order.reviewNotes,
         reviewedAt: now,
         publishedAt: order.publishedAt || now,

@@ -18,6 +18,7 @@ export type SupplierSearchParams = {
   foundedYear?: string;
   registeredCapital?: string;
   tradeMode?: string;
+  verifiedOnly?: boolean;
   page?: number;
   pageSize?: number;
 };
@@ -65,6 +66,10 @@ export function supplierDatabaseSelect() {
     tradeModes: true,
     exhibitionSessionCount: true,
     companyNature: true,
+    listingTier: true,
+    isFeatured: true,
+    verifiedAt: true,
+    logoUrl: true,
     updatedAt: true,
     signals: {
       select: {
@@ -81,6 +86,9 @@ export function supplierDatabaseSelect() {
 
 export function buildSupplierWhere(params: SupplierSearchParams): Prisma.SupplierWhereInput {
   const and: Prisma.SupplierWhereInput[] = [{ isPublished: true }];
+  if (params.verifiedOnly) {
+    and.push({ listingTier: { in: ["VERIFIED_STANDARD", "VERIFIED_PROFILE"] } });
+  }
   const q = params.q?.trim();
 
   if (q) {
@@ -148,7 +156,11 @@ export async function searchSuppliersForDatabase(params: SupplierSearchParams) {
     prisma.supplier.findMany({
       where,
       select: supplierDatabaseSelect(),
-      orderBy: [{ exhibitorName: "asc" }],
+      orderBy: [
+        { isFeatured: "desc" },
+        { listingTier: { sort: "desc", nulls: "last" } },
+        { exhibitorName: "asc" },
+      ],
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
@@ -566,6 +578,7 @@ function canonicalSearchKey(params: SupplierSearchParams): SupplierSearchParams 
     foundedYear: params.foundedYear?.trim() || "",
     registeredCapital: params.registeredCapital?.trim() || "",
     tradeMode: params.tradeMode?.trim() || "",
+    verifiedOnly: Boolean(params.verifiedOnly),
     page: Math.max(1, params.page || 1),
     pageSize: Math.min(Math.max(1, params.pageSize || 20), 100),
   };

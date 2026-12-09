@@ -16,6 +16,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Breadcrumbs } from "@/components/layout/breadcrumb";
+import { ManufacturerMediaShowcase } from "@/components/listings/manufacturer-media-showcase";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { createMetadata } from "@/config/seo";
@@ -146,12 +147,34 @@ export default async function VerifiedManufacturerPage({
     },
   };
 
+  const productSchemas =
+    isProfileTier && featuredProducts.length > 0
+      ? featuredProducts.map((p) => ({
+          "@context": "https://schema.org",
+          "@type": "Product",
+          name: p.name,
+          image: p.imageUrl ? (p.imageUrl.startsWith("http") ? p.imageUrl : absoluteUrl(p.imageUrl)) : undefined,
+          description: p.summary || p.imageCaption || undefined,
+          manufacturer: {
+            "@type": "Organization",
+            name: supplier.exhibitorName,
+          },
+          url: p.productUrl || absoluteUrl(`/manufacturers/${supplier.slug}`),
+        }))
+      : [];
+
   return (
     <div className="bg-slate-50 min-h-screen pb-20">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
       />
+      {productSchemas.length > 0 ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchemas) }}
+        />
+      ) : null}
 
       <Breadcrumbs
         items={[
@@ -288,73 +311,13 @@ export default async function VerifiedManufacturerPage({
               </CardContent>
             </Card>
 
-            {/* Featured Products (VERIFIED_PROFILE) */}
-            {isProfileTier && featuredProducts.length > 0 ? (
-              <Card className="border-slate-200 bg-white">
-                <CardContent className="p-6 space-y-4">
-                  <h2 className="text-lg font-extrabold text-slate-950">Featured OEM / ODM Products</h2>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {featuredProducts.map((product, idx) => (
-                      <div
-                        key={`${product.name}-${idx}`}
-                        className="rounded-2xl border border-slate-200 overflow-hidden bg-slate-50/40 flex flex-col"
-                      >
-                        {product.imageUrl ? (
-                          <img
-                            src={product.imageUrl}
-                            alt={product.name}
-                            className="h-44 w-full object-cover bg-slate-100"
-                          />
-                        ) : null}
-                        <div className="p-4 space-y-2 flex-1">
-                          <h3 className="text-sm font-bold text-slate-950">{product.name}</h3>
-                          {product.summary ? (
-                            <p className="text-xs text-slate-600 leading-relaxed">{product.summary}</p>
-                          ) : null}
-                          <div className="flex flex-wrap gap-2 pt-1 text-[11px] font-semibold text-teal-800">
-                            {product.moq ? (
-                              <span className="rounded bg-teal-50 px-2 py-0.5">MOQ: {product.moq}</span>
-                            ) : null}
-                            {product.leadTime ? (
-                              <span className="rounded bg-slate-100 text-slate-700 px-2 py-0.5">
-                                Lead Time: {product.leadTime}
-                              </span>
-                            ) : null}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            ) : null}
-
-            {/* Factory Gallery (VERIFIED_PROFILE) */}
-            {isProfileTier && factoryImages.length > 0 ? (
-              <Card className="border-slate-200 bg-white">
-                <CardContent className="p-6 space-y-4">
-                  <h2 className="text-lg font-extrabold text-slate-950">Factory &amp; Production Facilities</h2>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {factoryImages.map((img, idx) => (
-                      <figure
-                        key={`${img.url}-${idx}`}
-                        className="rounded-2xl border border-slate-200 overflow-hidden bg-white"
-                      >
-                        <img
-                          src={img.url}
-                          alt={img.caption || `${supplier.exhibitorName} facility ${idx + 1}`}
-                          className="h-48 w-full object-cover bg-slate-100"
-                        />
-                        {img.caption ? (
-                          <figcaption className="px-3.5 py-2.5 text-xs font-medium text-slate-600">
-                            {img.caption}
-                          </figcaption>
-                        ) : null}
-                      </figure>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
+            {/* Featured Products & Factory Gallery with Interactive Lightbox (VERIFIED_PROFILE) */}
+            {isProfileTier ? (
+              <ManufacturerMediaShowcase
+                companyName={supplier.exhibitorName}
+                featuredProducts={featuredProducts}
+                factoryImages={factoryImages}
+              />
             ) : null}
           </div>
 

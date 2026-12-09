@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ExternalLink, EyeOff, FileText, FlaskConical, Loader2, RotateCcw, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, ExternalLink, EyeOff, FileText, FlaskConical, Loader2, RotateCcw, Star, Trash2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import type { FactoryImageItem, FeaturedProductItem } from "@/config/supplier-listing";
@@ -40,6 +40,7 @@ export type AdminListingItem = {
   exportMarkets?: string[];
   certifications?: string[];
   certificationsVerified?: boolean;
+  isFeatured?: boolean;
   logoUrl?: string | null;
   factoryImagesJson?: FactoryImageItem[] | null;
   featuredProductsJson?: FeaturedProductItem[] | null;
@@ -79,6 +80,7 @@ export function AdminListingsClient({ initialItems }: { initialItems: AdminListi
   const [filter, setFilter] = useState("ALL");
   const [selectedMerge, setSelectedMerge] = useState<Record<string, string>>({});
   const [certVerifiedById, setCertVerifiedById] = useState<Record<string, boolean>>({});
+  const [featuredById, setFeaturedById] = useState<Record<string, boolean>>({});
   const [notesById, setNotesById] = useState<Record<string, string>>({});
   const [slugById, setSlugById] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -152,6 +154,7 @@ export function AdminListingsClient({ initialItems }: { initialItems: AdminListi
           decision,
           existingSupplierId: selectedMerge[orderId] || undefined,
           certificationsVerified: Boolean(certVerifiedById[orderId]),
+          isFeatured: Boolean(featuredById[orderId]),
           reviewNotes: notesById[orderId] || undefined,
           rejectionReason: decision !== "APPROVE" ? notesById[orderId] || undefined : undefined,
           customSlug: slugById[orderId] || undefined,
@@ -175,7 +178,11 @@ export function AdminListingsClient({ initialItems }: { initialItems: AdminListi
     }
   }
 
-  async function handleLifecycleAction(orderId: string, action: "HIDE" | "RESTORE" | "DELETE", label: string) {
+  async function handleLifecycleAction(
+    orderId: string,
+    action: "HIDE" | "RESTORE" | "DELETE" | "TOGGLE_FEATURED",
+    label: string,
+  ) {
     if (action === "DELETE" && !window.confirm(`确认彻底删除「${label}」吗？若该页面是入驻新建的厂商页，前台记录也会一并删除且不可恢复。`)) {
       return;
     }
@@ -200,7 +207,9 @@ export function AdminListingsClient({ initialItems }: { initialItems: AdminListi
           ? `已下线隐藏「${label}」，前台页面与目录缓存已同步移除。`
           : action === "RESTORE"
             ? `已恢复上线「${label}」，前台页面与缓存已同步生效。`
-            : `已彻底删除「${label}」并刷新前台缓存。`,
+            : action === "TOGGLE_FEATURED"
+              ? `已更新「${label}」的地区/行业精选状态（${json.isFeatured ? "已设为精选 Top 3" : "已取消精选"}）。`
+              : `已彻底删除「${label}」并刷新前台缓存。`,
       );
       await refreshList();
     } catch {
@@ -318,6 +327,9 @@ export function AdminListingsClient({ initialItems }: { initialItems: AdminListi
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="rounded bg-slate-900 px-2 py-0.5 font-bold text-white">{item.tier}</span>
                     <span className="rounded bg-teal-50 px-2 py-0.5 font-bold text-teal-800">{item.status}</span>
+                    {item.isFeatured ? (
+                      <span className="rounded bg-amber-100 px-2 py-0.5 font-bold text-amber-900">★ 精选 Top 3</span>
+                    ) : null}
                     {item.publishedAt && item.status === "SUBMITTED" ? (
                       <span className="rounded bg-amber-100 px-2 py-0.5 font-bold text-amber-900">L2 修改复审</span>
                     ) : null}
@@ -564,6 +576,22 @@ export function AdminListingsClient({ initialItems }: { initialItems: AdminListi
                     </label>
                   ) : null}
 
+                  {item.tier !== "FREE_QUEUE" ? (
+                    <label className="flex items-center gap-2 text-xs font-semibold text-amber-900 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 rounded border-amber-400 text-amber-600"
+                        checked={featuredById[item.id] ?? Boolean(item.isFeatured)}
+                        onChange={(e) =>
+                          setFeaturedById((prev) => ({ ...prev, [item.id]: e.target.checked }))
+                        }
+                      />
+                      <span>
+                        设为地区/行业 <strong>精选商家（Featured Verified Top 3）</strong> — 优先展示在城市页、行业页与 /database 最顶部
+                      </span>
+                    </label>
+                  ) : null}
+
                   <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
@@ -615,6 +643,18 @@ export function AdminListingsClient({ initialItems }: { initialItems: AdminListi
                     该厂商页当前已上线公开展示，可随时下线隐藏或彻底删除（同步刷新前台与 Sitemap 缓存）。
                   </span>
                   <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busyId === item.id}
+                      onClick={() =>
+                        handleLifecycleAction(item.id, "TOGGLE_FEATURED", item.companyNameEn || item.id)
+                      }
+                      className="border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-xs"
+                    >
+                      <Star className="mr-1.5 h-3.5 w-3.5" />
+                      {item.isFeatured ? "取消精选" : "设为精选 Top 3"}
+                    </Button>
                     <Button
                       type="button"
                       variant="outline"
