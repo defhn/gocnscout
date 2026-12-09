@@ -117,7 +117,7 @@ export default function SampleReportPage() {
                   href="/samples/gocnscout-sample-identity-check-149.pdf"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-xs font-bold !text-white hover:bg-slate-800 transition-colors"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-teal-600 px-3.5 text-xs font-bold text-white hover:bg-teal-700 transition-colors"
                 >
                   <ExternalLink className="h-3.5 w-3.5" /> Preview 9-Page PDF
                 </a>

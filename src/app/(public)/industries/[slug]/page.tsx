@@ -5,7 +5,8 @@ import { MapPin, ArrowRight, Globe, Users, HelpCircle, CheckCircle2, Calendar, D
 import { Breadcrumbs } from "@/components/layout/breadcrumb";
 import { VerifiedManufacturersStrip } from "@/components/listings/verified-manufacturers-strip";
 import { Card, CardContent } from "@/components/ui/card";
-import { getIndustryVisualAsset, mediaAssets } from "@/config/media";
+import { mediaAssets } from "@/config/media";
+import { getCityClusterImage } from "@/config/city-media";
 import { createMetadata } from "@/config/seo";
 import { getIndustryPageCached } from "@/server/suppliers";
 
@@ -299,11 +300,11 @@ export default async function IndustryPage({ params }: { params: Promise<{ slug:
                     className="relative flex min-h-[116px] items-end justify-between overflow-hidden rounded-xl border border-slate-200 bg-slate-950 px-4 py-3 text-white shadow-sm transition-all hover:border-teal-500 hover:shadow-md group"
                   >
                     <Image
-                      src={getIndustryVisualAsset(industryName)}
-                      alt={`${c.cityEn} ${industryName} industrial cluster background`}
+                      src={getCityClusterImage(c.slug || c.city, c.city)}
+                      alt={`${c.cityEn} ${industryName} industrial cluster`}
                       fill
                       sizes="(min-width: 1024px) 28vw, 50vw"
-                      className="object-cover opacity-45 transition-transform duration-500 group-hover:scale-105"
+                      className="object-cover opacity-65 transition-transform duration-500 group-hover:scale-105"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-slate-950/20" />
                     <div className="relative min-w-0 pr-2">
@@ -395,7 +396,7 @@ export default async function IndustryPage({ params }: { params: Promise<{ slug:
               <div className="mt-6 text-center">
                 <Link
                   href={`/database?industry=${encodeURIComponent(industryName)}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white hover:bg-slate-800 transition-colors shadow-sm"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-5 py-3 text-sm font-bold text-white hover:bg-teal-700 transition-colors shadow-sm"
                 >
                   Browse All {totalCount.toLocaleString("en-US")} {industryName} Exporters Free
                   <ArrowRight className="h-4 w-4" />

@@ -86,7 +86,7 @@ export default function ToolsHubPage() {
               </div>
               <Link
                 href="/tools/landed-cost-calculator"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-xs font-extrabold !text-white hover:bg-slate-800 transition-colors"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-teal-600 px-5 text-xs font-extrabold text-white hover:bg-teal-700 transition-colors"
               >
                 Open Landed Cost Calculator <ArrowRight className="h-4 w-4" />
               </Link>

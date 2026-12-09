@@ -1,10 +1,11 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Sparkles, MapPin, CheckCircle2 } from "lucide-react";
+import { Sparkles, MapPin, CheckCircle2, ArrowRight } from "lucide-react";
 import { Breadcrumbs } from "@/components/layout/breadcrumb";
 import { FaqSection } from "@/components/marketing/faq-section";
 import { Card } from "@/components/ui/card";
-import { getIndustryVisualAsset, mediaAssets } from "@/config/media";
+import { getCityClusterImage } from "@/config/city-media";
+import { mediaAssets } from "@/config/media";
 import { createMetadata } from "@/config/seo";
 import { listCityPagesCached } from "@/server/suppliers";
 
@@ -151,7 +152,7 @@ export default async function CitiesPage() {
               <h2 className="text-2xl font-bold text-slate-950">Active Manufacturing Clusters</h2>
               <p className="text-xs text-slate-500 mt-1">Select a manufacturing city below to list active suppliers and inspect cluster dynamics.</p>
             </div>
-            <ButtonLink href="/database" className="bg-slate-950 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-md">
+            <ButtonLink href="/database" className="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-md">
               Launch Query Console
             </ButtonLink>
           </div>
@@ -179,78 +180,96 @@ export default async function CitiesPage() {
                   </div>
                   <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                     {typedCities.map((city) => (
-                    <Card 
-                      key={city.slug} 
-                      className="group relative min-h-[210px] overflow-hidden rounded-xl border border-slate-200 bg-slate-950 text-white transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-500/40 hover:shadow-md"
-                    >
-                      <Image
-                        src={mediaAssets.cityNeutralIndustrialClusterCard}
-                        alt={`${city.city} manufacturing cluster visual`}
-                        fill
-                        sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
-                        className="object-cover opacity-45 transition-transform duration-500 group-hover:scale-105"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/70 to-slate-950/20" />
-                      <div className="relative flex h-full flex-col justify-between p-5">
-                      <div>
-                        <h3 className="text-base font-bold text-slate-950 group-hover:text-teal-600 transition-colors">
-                          <Link href={`/cities/${city.slug}`} className="text-white hover:text-teal-200">{city.city}</Link>
-                        </h3>
-                        <p className="text-[10px] text-teal-200 font-bold uppercase tracking-wide mt-1">
-                          {provinceName} Sourcing Hub
-                        </p>
-                        <p className="text-xs text-slate-200 mt-2 leading-relaxed">
-                          Browse active manufacturers and export clusters mapped inside {city.city}.
-                        </p>
-                      </div>
-                      <div className="mt-8 flex items-center justify-between text-xs">
-                        <span className="rounded bg-teal-400/15 px-2 py-0.5 text-[10px] font-bold uppercase text-teal-100 ring-1 ring-teal-300/20">Active Hub</span>
-                        <span className="font-semibold text-white">
-                          {city.supplierCount.toLocaleString("en-US")} Manufacturers
-                        </span>
-                      </div>
-                      </div>
-                    </Card>
-                  ))}
+                      <Link
+                        key={city.slug}
+                        href={`/cities/${city.slug}`}
+                        className="group block focus:outline-none"
+                      >
+                        <Card className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-400 hover:shadow-md">
+                          <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-100">
+                            <Image
+                              src={getCityClusterImage(city.slug, city.city)}
+                              alt={`${city.city} manufacturing cluster`}
+                              fill
+                              sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
+                              className="object-cover transition-transform duration-500 group-hover:scale-105"
+                            />
+                            <span className="absolute right-3 top-3 rounded-full bg-teal-600/95 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-xs">
+                              Active Hub
+                            </span>
+                          </div>
+                          <div className="flex flex-1 flex-col justify-between p-5">
+                            <div>
+                              <h3 className="text-lg font-extrabold text-slate-950 group-hover:text-teal-700 transition-colors">
+                                {city.city}
+                              </h3>
+                              <p className="text-[11px] font-bold uppercase tracking-wide text-teal-700 mt-0.5">
+                                {provinceName} Sourcing Hub
+                              </p>
+                              <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+                                Browse active manufacturers and export clusters mapped inside {city.city}.
+                              </p>
+                            </div>
+                            <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
+                              <span className="font-bold text-slate-900">
+                                {city.supplierCount.toLocaleString("en-US")} Manufacturers
+                              </span>
+                              <span className="inline-flex items-center gap-1 font-bold text-teal-700 group-hover:translate-x-0.5 transition-transform">
+                                Explore <ArrowRight className="h-3.5 w-3.5" />
+                              </span>
+                            </div>
+                          </div>
+                        </Card>
+                      </Link>
+                    ))}
+                  </div>
                 </div>
-              </div>
               );
             })) : (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {STANDARDIZED_CITIES.map((city) => (
-                <Card 
-                  key={city.slug} 
-                  className="group relative min-h-[230px] overflow-hidden rounded-xl border border-slate-200 bg-slate-950 text-white transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-500/40 hover:shadow-md"
+                <Link
+                  key={city.slug}
+                  href={`/database?province=${encodeURIComponent(city.province)}&city=${encodeURIComponent(city.city)}`}
+                  className="group block focus:outline-none"
                 >
-                  <Image
-                    src={getIndustryVisualAsset(`${city.city} ${city.specialty}`)}
-                    alt={`${city.city} manufacturing cluster visual`}
-                    fill
-                    sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
-                    className="object-cover opacity-45 transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/70 to-slate-950/20" />
-                  <div className="relative flex h-full flex-col justify-between p-5">
-                  <div>
-                    <h3 className="text-base font-bold text-slate-950 hover:text-teal-600 transition-colors">
-                      <a href={`/database?province=${encodeURIComponent(city.province)}&city=${encodeURIComponent(city.city)}`} className="text-white hover:text-teal-200">{city.city}</a>
-                    </h3>
-                    <div className="text-[10px] text-teal-200 font-bold uppercase tracking-wide mt-1">
-                      Province: {city.province}
+                  <Card className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-400 hover:shadow-md">
+                    <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-100">
+                      <Image
+                        src={getCityClusterImage(city.slug, city.city)}
+                        alt={`${city.city} manufacturing cluster`}
+                        fill
+                        sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                      <span className="absolute right-3 top-3 rounded-full bg-teal-600/95 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-xs">
+                        Active Hub
+                      </span>
                     </div>
-                    <p className="text-[11px] font-semibold text-white mt-2">Specialty: {city.specialty}</p>
-                    <p className="text-xs text-slate-200 mt-1 leading-relaxed">
-                      {city.desc}
-                    </p>
-                  </div>
-                  <div className="mt-8 flex items-center justify-between text-xs">
-                    <span className="rounded bg-teal-400/15 px-2 py-0.5 text-[10px] font-bold uppercase text-teal-100 ring-1 ring-teal-300/20">Active Hub</span>
-                    <span className="font-semibold text-white">
-                      {city.count.toLocaleString("en-US")} Manufacturers
-                    </span>
-                  </div>
-                  </div>
-                </Card>
+                    <div className="flex flex-1 flex-col justify-between p-5">
+                      <div>
+                        <h3 className="text-lg font-extrabold text-slate-950 group-hover:text-teal-700 transition-colors">
+                          {city.city}
+                        </h3>
+                        <div className="text-[11px] font-bold uppercase tracking-wide text-teal-700 mt-0.5">
+                          Province: {city.province}
+                        </div>
+                        <p className="text-xs font-semibold text-slate-800 mt-2">Specialty: {city.specialty}</p>
+                        <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                          {city.desc}
+                        </p>
+                      </div>
+                      <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
+                        <span className="font-bold text-slate-900">
+                          {city.count.toLocaleString("en-US")} Manufacturers
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-bold text-teal-700 group-hover:translate-x-0.5 transition-transform">
+                          Explore <ArrowRight className="h-3.5 w-3.5" />
+                        </span>
+                      </div>
+                    </div>
+                  </Card>
+                </Link>
               ))}
             </div>
           )}

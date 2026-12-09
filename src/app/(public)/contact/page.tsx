@@ -145,7 +145,7 @@ export default function ContactPage() {
                 <Input name="companyName" placeholder="Company Name (Optional)" className="border-slate-200 placeholder-slate-400 focus:border-teal-500 focus:ring-1 focus:ring-teal-500/20 h-10 rounded-xl text-xs" />
                 <Textarea name="message" placeholder="Please describe your sourcing requirements or query detail in full..." required className="border-slate-200 placeholder-slate-400 focus:border-teal-500 focus:ring-1 focus:ring-teal-500/20 rounded-xl text-xs min-h-[120px]" />
 
-                <Button type="submit" className="w-full bg-slate-950 hover:bg-slate-800 text-white font-bold py-2.5 rounded-xl text-xs shadow-md transition-all">
+                <Button type="submit" className="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-md transition-all">
                   Submit Inquiry Message
                 </Button>
               </form>

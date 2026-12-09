@@ -111,7 +111,7 @@ export default async function ProductsPage() {
               <h2 className="text-2xl font-bold text-slate-950">Active Product Directories</h2>
               <p className="text-xs text-slate-500 mt-1">Select a key product tag below to filter suppliers and export verified domains.</p>
             </div>
-            <ButtonLink href="/database" className="bg-slate-950 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-md">
+            <ButtonLink href="/database" className="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-md">
               Launch Query Console
             </ButtonLink>
           </div>

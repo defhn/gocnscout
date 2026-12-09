@@ -206,7 +206,7 @@ export default async function TemplatesPage({
                   <div className="mt-6 space-y-2">
                     <a
                       href={`/api/templates/checkout?code=${kit.code}`}
-                      className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-slate-900 text-xs font-bold !text-white hover:bg-slate-800 transition-colors"
+                      className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-teal-600 text-xs font-bold text-white hover:bg-teal-700 transition-colors"
                     >
                       <Download className="h-3.5 w-3.5" /> Buy {kit.shortName} ({formatUsd(kit.amountUsdCents)})
                     </a>

@@ -175,7 +175,7 @@ export default async function GetListedPage() {
               <div className="mt-6 pt-4 border-t border-slate-100">
                 <Link
                   href="/api/listings/checkout?tier=VERIFIED_STANDARD"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold !text-white hover:bg-slate-800 transition-colors"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 py-3 text-sm font-bold text-white hover:bg-teal-700 transition-colors"
                 >
                   Get Verified Standard ({formatUsd(standardPlan.amountUsdCents)})
                   <ArrowRight className="h-4 w-4" />

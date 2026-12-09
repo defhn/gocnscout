@@ -6,6 +6,7 @@ import { Breadcrumbs } from "@/components/layout/breadcrumb";
 import { VerifiedManufacturersStrip } from "@/components/listings/verified-manufacturers-strip";
 import { Card, CardContent } from "@/components/ui/card";
 import { mediaAssets } from "@/config/media";
+import { getCityClusterImage } from "@/config/city-media";
 import { createMetadata } from "@/config/seo";
 import { getCityPageCached } from "@/server/suppliers";
 
@@ -254,8 +255,8 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
             </div>
             <div className="relative aspect-[16/9] overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm">
               <Image
-                src={mediaAssets.cityIndustrialClusterAerial}
-                alt={`${cityEn} industrial cluster aerial visual`}
+                src={getCityClusterImage(city.slug, city.city)}
+                alt={`${cityEn} industrial manufacturing cluster`}
                 fill
                 sizes="(min-width: 1024px) 40vw, 100vw"
                 className="object-cover"
@@ -457,7 +458,7 @@ export default async function CityPage({ params }: { params: Promise<{ slug: str
               <div className="mt-6 text-center">
                 <Link
                   href={`/database?province=${encodeURIComponent(city.province)}&city=${encodeURIComponent(city.city)}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white hover:bg-slate-800 transition-colors shadow-sm"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-5 py-3 text-sm font-bold text-white hover:bg-teal-700 transition-colors shadow-sm"
                 >
                   Browse All {totalCount.toLocaleString("en-US")} {cityEn} Exporters Free
                   <ArrowRight className="h-4 w-4" />

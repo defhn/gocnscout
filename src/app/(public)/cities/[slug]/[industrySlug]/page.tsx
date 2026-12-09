@@ -249,7 +249,7 @@ export default async function CityIndustryPage({ params }: { params: Promise<Par
               <div className="mt-6 text-center">
                 <Link
                   href={`/database?province=${encodeURIComponent(city.province)}&city=${encodeURIComponent(city.city)}&industry=${encodeURIComponent(industryName)}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white hover:bg-slate-800 transition-colors shadow-sm"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-5 py-3 text-sm font-bold text-white hover:bg-teal-700 transition-colors shadow-sm"
                 >
                   Browse All {totalCount.toLocaleString("en-US")} {industryName} Exporters Free
                   <ArrowRight className="h-4 w-4" />

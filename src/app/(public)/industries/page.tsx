@@ -192,7 +192,7 @@ export default async function IndustriesPage() {
               <h2 className="text-2xl font-bold text-slate-950">Active Sourcing Directories</h2>
               <p className="text-xs text-slate-500 mt-1">Select an industry category below to filter suppliers and generate factory shortlists.</p>
             </div>
-            <ButtonLink href="/database" className="bg-slate-950 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-md">
+            <ButtonLink href="/database" className="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-md">
               Launch Query Console
             </ButtonLink>
           </div>
