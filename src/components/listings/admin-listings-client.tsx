@@ -73,10 +73,31 @@ export function AdminListingsClient({ initialItems }: { initialItems: AdminListi
   const [slugById, setSlugById] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creatingTest, setCreatingTest] = useState<string | null>(null);
+  const [seedingDemo, setSeedingDemo] = useState(false);
   const [testLinks, setTestLinks] = useState<{ onboardingPath: string; managePath: string; tier: string } | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const visibleItems = filter === "ALL" ? items : items.filter((item) => item.status === filter);
+
+  async function handleSeedCompleteDemos() {
+    setSeedingDemo(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/listings/seed-demo", { method: "POST" });
+      const json = await res.json();
+      if (!res.ok) {
+        setFeedback(`注入示例失败：${json.error || "请先确认已执行 prisma db push"}`);
+        return;
+      }
+      setFilter("SUBMITTED");
+      setFeedback("已生成 2 条完整待审示例（含工厂车间图与 4 款产品实拍图：1 条含公开联系方式、1 条仅展示官网），点击「审核通过并同步上线」即可直接在前台查看完整网页！");
+      await refreshList();
+    } catch {
+      setFeedback("网络异常，注入示例失败。");
+    } finally {
+      setSeedingDemo(false);
+    }
+  }
 
   async function handleCreateTestOrder(tier: "VERIFIED_STANDARD" | "VERIFIED_PROFILE") {
     setCreatingTest(tier);
@@ -164,6 +185,19 @@ export function AdminListingsClient({ initialItems }: { initialItems: AdminListi
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            disabled={seedingDemo}
+            onClick={handleSeedCompleteDemos}
+            className="text-xs"
+          >
+            {seedingDemo ? (
+              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+            )}
+            一键生成 2 条完整待审示例（含工厂与产品图）
+          </Button>
           <Button
             type="button"
             variant="outline"
