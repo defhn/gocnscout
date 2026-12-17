@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { getManualReviewPackage, getQuickCheckPackage } from "@/config/manual-review";
+import {
+  getManualReviewPackage,
+  getQuickCheckPackage,
+  getTieredVerificationPrice,
+  normalizeSupplierQuantity,
+} from "@/config/manual-review";
 import { absoluteUrl } from "@/lib/utils";
 import { normalizeAnalysisUrl } from "@/server/analysis/contract";
 import { createManualReviewCheckoutRequest, attachCheckoutSession } from "@/server/manual-review/repository";
@@ -12,12 +17,17 @@ export async function GET(request: Request) {
   const rawSupplierUrl = url.searchParams.get("supplierUrl") || "";
   const analysisId = url.searchParams.get("analysisId");
   const rawCreditCode = url.searchParams.get("creditCode");
+  const requestedCount = normalizeSupplierQuantity(url.searchParams.get("count"));
 
-  // Fast-path dynamic Stripe Checkout for $39 Basic Identity Check & $89 Supplier Risk Screening
-  // (No Stripe Dashboard product setup and no DB enum migration required)
+  // Fast-path dynamic Stripe Checkout for Basic Identity ($39+) & Supplier Risk Screening ($89+)
+  // Supports 1-5 suppliers with tiered bundle discounts (no Stripe Dashboard product setup required)
   const quickPkg = getQuickCheckPackage(packageCode);
   if (quickPkg) {
+    const pricing = getTieredVerificationPrice(quickPkg.code, requestedCount);
     const activePromo = await resolveActiveTemplatePromoCode(rawCreditCode);
+    const productTitle =
+      pricing.count > 1 ? `${quickPkg.name} (${pricing.count} Suppliers)` : quickPkg.name;
+
     const session = await stripe().checkout.sessions.create({
       mode: "payment",
       ...(activePromo
@@ -28,6 +38,7 @@ export async function GET(request: Request) {
       metadata: {
         kind: "QUICK_CHECK",
         quickPackageCode: quickPkg.code,
+        supplierCount: String(pricing.count),
         supplierHint: rawSupplierUrl.slice(0, 300),
         ...(activePromo ? { templateCreditCode: activePromo.code } : {}),
       },
@@ -36,10 +47,10 @@ export async function GET(request: Request) {
           quantity: 1,
           price_data: {
             currency: "usd",
-            unit_amount: quickPkg.amountUsdCents,
+            unit_amount: pricing.totalUsdCents,
             product_data: {
-              name: quickPkg.name,
-              description: `${quickPkg.delivery} (${quickPkg.pdfPages}). ${quickPkg.description}`,
+              name: productTitle,
+              description: `${quickPkg.delivery} (${quickPkg.pdfPages} each). ${quickPkg.description}`,
             },
           },
         },
@@ -63,11 +74,20 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Invalid supplier URL" }, { status: 422 });
   }
 
+  const tieredCode =
+    pkg.code === "IDENTITY_SINGLE" || pkg.code === "DECISION_SINGLE" ? pkg.code : null;
+  const effectiveCount = tieredCode ? requestedCount : pkg.supplierSlots;
+  const effectiveAmountUsdCents = tieredCode
+    ? getTieredVerificationPrice(tieredCode, requestedCount).totalUsdCents
+    : pkg.amountUsdCents;
+  const productTitle =
+    tieredCode && effectiveCount > 1 ? `${pkg.name} (${effectiveCount} Suppliers)` : pkg.name;
+
   const review = await createManualReviewCheckoutRequest({
     packageCode: pkg.code,
     supplierUrl,
     analysisId,
-    amountUsdCents: pkg.amountUsdCents,
+    amountUsdCents: effectiveAmountUsdCents,
   });
 
   const activePromo = await resolveActiveTemplatePromoCode(rawCreditCode);
@@ -82,6 +102,7 @@ export async function GET(request: Request) {
     metadata: {
       manualReviewId: review.id,
       manualReviewPackage: pkg.code,
+      supplierCount: String(effectiveCount),
       analysisId: analysisId || "",
       ...(activePromo ? { templateCreditCode: activePromo.code } : {}),
     },
@@ -90,9 +111,9 @@ export async function GET(request: Request) {
         quantity: 1,
         price_data: {
           currency: "usd",
-          unit_amount: pkg.amountUsdCents,
+          unit_amount: effectiveAmountUsdCents,
           product_data: {
-            name: pkg.name,
+            name: productTitle,
             description: `${pkg.delivery}. ${pkg.description}`,
           },
         },

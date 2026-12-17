@@ -109,6 +109,40 @@ describe("manual review checkout", () => {
     );
   });
 
+  it("supports tiered multi-supplier bundle pricing when count=2..5 is passed", async () => {
+    const quickRes = await GET(
+      new Request("http://localhost/api/manual-review/checkout?package=RISK_SCREENING_89&count=2"),
+    );
+    expect(quickRes.status).toBe(307);
+    expect(stripeCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          kind: "QUICK_CHECK",
+          quickPackageCode: "RISK_SCREENING_89",
+          supplierCount: "2",
+        }),
+        line_items: [
+          expect.objectContaining({
+            price_data: expect.objectContaining({
+              unit_amount: 15900,
+            }),
+          }),
+        ],
+      }),
+    );
+
+    const decisionRes = await GET(
+      new Request("http://localhost/api/manual-review/checkout?package=DECISION_SINGLE&count=2"),
+    );
+    expect(decisionRes.status).toBe(307);
+    expect(createCheckoutRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        packageCode: "DECISION_SINGLE",
+        amountUsdCents: 39900,
+      }),
+    );
+  });
+
   it("rejects unknown packages", async () => {
     const response = await GET(new Request("http://localhost/api/manual-review/checkout?package=NOPE"));
     expect(response.status).toBe(400);

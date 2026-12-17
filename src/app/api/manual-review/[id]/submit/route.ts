@@ -9,14 +9,27 @@ const submitSchema = z.object({
   buyerName: z.string().trim().min(1).max(120),
   buyerEmail: z.string().trim().email().max(240),
   companyName: z.string().trim().max(160).optional().or(z.literal("")),
-  supplierUrl: z.string().trim().min(4).max(2000),
-  additionalSupplierUrls: z.array(z.string().trim().max(2000)).max(2).optional(),
-  targetProduct: z.string().trim().min(1).max(500),
-  destinationMarket: z.string().trim().min(1).max(120),
-  procurementStage: z.string().trim().min(1).max(160),
+  supplierUrl: z.string().trim().max(2000).optional().or(z.literal("")),
+  additionalSupplierUrls: z.array(z.string().trim().max(2000)).max(4).optional(),
+  targetProduct: z.string().trim().max(500).optional().or(z.literal("")),
+  destinationMarket: z.string().trim().max(120).optional().or(z.literal("")),
+  procurementStage: z.string().trim().max(160).optional().or(z.literal("")),
   estimatedOrderValue: z.string().trim().max(120).optional().or(z.literal("")),
   notes: z.string().trim().max(2000).optional().or(z.literal("")),
 });
+
+function normalizeOptionalSupplierInput(raw?: string | null): string {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return "";
+  try {
+    if (/^https?:\/\//i.test(trimmed) || /^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(trimmed)) {
+      return normalizeAnalysisUrl(trimmed).normalizedUrl;
+    }
+  } catch {
+    // Allow plain company names or USCC strings without rejecting
+  }
+  return trimmed;
+}
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
@@ -41,16 +54,10 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     return validationError();
   }
 
-  let supplierUrl: string;
-  let additionalSupplierUrls: string[];
-  try {
-    supplierUrl = normalizeAnalysisUrl(parsed.data.supplierUrl).normalizedUrl;
-    additionalSupplierUrls = (parsed.data.additionalSupplierUrls || [])
-      .filter(Boolean)
-      .map((url) => normalizeAnalysisUrl(url).normalizedUrl);
-  } catch {
-    return validationError();
-  }
+  const supplierUrl = normalizeOptionalSupplierInput(parsed.data.supplierUrl) || review.supplierUrl || "";
+  const additionalSupplierUrls = (parsed.data.additionalSupplierUrls || [])
+    .map((item) => normalizeOptionalSupplierInput(item))
+    .filter(Boolean);
 
   const updated = await submitManualReviewRequest(id, {
     buyerName: parsed.data.buyerName,
@@ -58,9 +65,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     companyName: parsed.data.companyName || undefined,
     supplierUrl,
     additionalSupplierUrls,
-    targetProduct: parsed.data.targetProduct,
-    destinationMarket: parsed.data.destinationMarket,
-    procurementStage: parsed.data.procurementStage,
+    targetProduct: parsed.data.targetProduct || "",
+    destinationMarket: parsed.data.destinationMarket || "",
+    procurementStage: parsed.data.procurementStage || "",
     estimatedOrderValue: parsed.data.estimatedOrderValue || undefined,
     notes: parsed.data.notes || undefined,
   });

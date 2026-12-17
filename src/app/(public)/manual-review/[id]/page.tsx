@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ManualReviewForm } from "@/components/manual-review/manual-review-form";
-import { getManualReviewPackage } from "@/config/manual-review";
+import { getManualReviewPackage, inferSupplierSlotsFromAmount } from "@/config/manual-review";
 import { getManualReviewRequest } from "@/server/manual-review/repository";
 import { formatUsd } from "@/lib/utils";
 
@@ -18,6 +18,8 @@ export default async function ManualReviewPage({
   }
 
   const pkg = getManualReviewPackage(review.packageCode);
+  const supplierSlots = inferSupplierSlotsFromAmount(review.packageCode, review.amountUsdCents);
+  const paidAmountUsdCents = review.amountUsdCents ?? pkg.amountUsdCents;
   const canSubmit = review.status === "PAID" || review.status === "SUBMITTED";
 
   return (
@@ -30,12 +32,19 @@ export default async function ManualReviewPage({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="text-xs font-bold uppercase tracking-wide text-teal-700">Manual review request</p>
-              <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950">{pkg.name}</h1>
-              <p className="mt-2 text-sm leading-6 text-slate-600">{pkg.delivery}. Submit the details below and we will use them to prepare the review.</p>
+              <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950">
+                {pkg.name}
+                {supplierSlots > 1 && !pkg.name.includes("Suppliers") ? ` (${supplierSlots} Suppliers)` : ""}
+              </h1>
+              <p className="mt-2 text-sm leading-6 text-slate-600">
+                {pkg.delivery}. Enter your delivery email below — all supplier details are optional and can also be sent later via email or WhatsApp.
+              </p>
             </div>
             <div className="rounded-md bg-slate-50 px-4 py-3 text-right">
-              <div className="text-xs font-semibold text-slate-500">Paid package</div>
-              <div className="text-xl font-extrabold text-slate-950">{formatUsd(pkg.amountUsdCents)}</div>
+              <div className="text-xs font-semibold text-slate-500">
+                Paid package ({supplierSlots} {supplierSlots === 1 ? "supplier" : "suppliers"})
+              </div>
+              <div className="text-xl font-extrabold text-slate-950">{formatUsd(paidAmountUsdCents)}</div>
             </div>
           </div>
 
@@ -45,7 +54,11 @@ export default async function ManualReviewPage({
             </div>
           ) : (
             <div className="mt-6">
-              <ManualReviewForm reviewId={review.id} supplierUrl={review.supplierUrl} supplierSlots={pkg.supplierSlots} />
+              <ManualReviewForm
+                reviewId={review.id}
+                supplierUrl={review.supplierUrl === "https://example.com/" ? "" : review.supplierUrl}
+                supplierSlots={supplierSlots}
+              />
             </div>
           )}
         </div>

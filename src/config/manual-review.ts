@@ -155,10 +155,10 @@ export const SINGLE_SUPPLIER_MANUAL_REVIEW_PACKAGES = MANUAL_REVIEW_PACKAGES.fil
 export const MANUAL_REVIEW_COMPARISON_ROWS: ManualReviewComparisonRow[] = [
   {
     feature: "Best for",
-    basic39: "Confirming a supplier is a real registered Chinese company, checking Chinese address & factory vs. trading scope before first quote.",
-    risk89: "Pre-deposit risk screening ($2k–$15k orders): checking lawsuits, court debt, dishonest debtor flags, and shareholder changes before wiring funds.",
-    identity: "Factory & online-footprint audit: cross-checking Alibaba/website claims against official registry, contact details, and public risk signals.",
-    decision: "Deep buyer decision support ($15k+ or custom OEM orders) before tooling fees, large deposits, or long-term supply agreements.",
+    basic39: "Stage 1 — Early shortlisting (before first contact): confirming a supplier is a real registered Chinese entity and factory vs. trading scope.",
+    risk89: "Stage 2 — Comparing quotes & before sampling: checking lawsuits, court enforcements, dishonest debtor flags, and shareholder changes before sample or trial orders.",
+    identity: "Stage 3 — Before first production deposit: cross-checking Alibaba storefront / website claims against official registry, contact details, and public risk signals.",
+    decision: "Stage 4 — Custom tooling, OEM contracts & final supplier selection: deep go/no-go due diligence before mold fees, major deposits, or long-term partnerships.",
   },
   {
     feature: "Company identity fields",
@@ -244,4 +244,91 @@ export function getManualReviewPackage(code: string): ManualReviewPackage {
     throw new Error(`Unknown manual review package: ${code}`);
   }
   return pkg;
+}
+
+export const SUPPLIER_QUANTITY_OPTIONS = [1, 2, 3, 4, 5] as const;
+export type SupplierQuantity = (typeof SUPPLIER_QUANTITY_OPTIONS)[number];
+export type TieredVerificationCode =
+  | "BASIC_IDENTITY_39"
+  | "RISK_SCREENING_89"
+  | "IDENTITY_SINGLE"
+  | "DECISION_SINGLE";
+
+export const TIERED_VERIFICATION_PRICES_CENTS: Record<
+  TieredVerificationCode,
+  Record<SupplierQuantity, number>
+> = {
+  BASIC_IDENTITY_39: {
+    1: 3900,
+    2: 6900,
+    3: 9900,
+    4: 12900,
+    5: 14900,
+  },
+  RISK_SCREENING_89: {
+    1: 8900,
+    2: 15900,
+    3: 22900,
+    4: 28900,
+    5: 34900,
+  },
+  IDENTITY_SINGLE: {
+    1: 14900,
+    2: 26900,
+    3: 39900,
+    4: 49900,
+    5: 59900,
+  },
+  DECISION_SINGLE: {
+    1: 24900,
+    2: 39900,
+    3: 49900,
+    4: 59900,
+    5: 69900,
+  },
+};
+
+export function normalizeSupplierQuantity(raw?: string | number | null): SupplierQuantity {
+  const parsed = typeof raw === "number" ? raw : Number.parseInt(String(raw ?? ""), 10);
+  if (parsed === 2 || parsed === 3 || parsed === 4 || parsed === 5) {
+    return parsed;
+  }
+  return 1;
+}
+
+export function getTieredVerificationPrice(code: TieredVerificationCode, rawCount?: string | number | null) {
+  const count = normalizeSupplierQuantity(rawCount);
+  const table = TIERED_VERIFICATION_PRICES_CENTS[code];
+  const singleUsdCents = table[1];
+  const totalUsdCents = table[count];
+  const regularUsdCents = singleUsdCents * count;
+  const savingsUsdCents = Math.max(0, regularUsdCents - totalUsdCents);
+  const unitUsdCents = Math.round(totalUsdCents / count);
+
+  return {
+    count,
+    singleUsdCents,
+    totalUsdCents,
+    regularUsdCents,
+    savingsUsdCents,
+    unitUsdCents,
+  };
+}
+
+export function inferSupplierSlotsFromAmount(packageCode: string, amountUsdCents?: number | null): number {
+  if (packageCode === "IDENTITY_BUNDLE" || packageCode === "DECISION_BUNDLE") {
+    return 3;
+  }
+  if (
+    (packageCode === "IDENTITY_SINGLE" || packageCode === "DECISION_SINGLE") &&
+    typeof amountUsdCents === "number"
+  ) {
+    const table = TIERED_VERIFICATION_PRICES_CENTS[packageCode];
+    for (const qty of SUPPLIER_QUANTITY_OPTIONS) {
+      if (table[qty] === amountUsdCents) {
+        return qty;
+      }
+    }
+  }
+  return 1;
 }

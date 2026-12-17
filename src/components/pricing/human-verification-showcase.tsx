@@ -1,12 +1,17 @@
 "use client";
 
+import { useState } from "react";
 import { ArrowRight, Check, CreditCard, FileCheck2, Info, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   getManualReviewPackage,
   getQuickCheckPackage,
+  getTieredVerificationPrice,
   MANUAL_REVIEW_COMPARISON_ROWS,
+  SUPPLIER_QUANTITY_OPTIONS,
+  type SupplierQuantity,
+  type TieredVerificationCode,
 } from "@/config/manual-review";
 import { STRIPE_CATALOG } from "@/config/pricing";
 import { formatUsd } from "@/lib/utils";
@@ -23,7 +28,8 @@ const FOUR_TIERS = [
     name: basic39.name,
     shortName: "Basic Identity",
     amountUsdCents: basic39.amountUsdCents,
-    stageTag: "Tier 1 · Know Who You Deal With",
+    stageTag: "Stage 1 · Early Shortlisting",
+    recommendedStage: "Before first contact — confirm real registered entity vs. trading shell",
     delivery: `${basic39.delivery} · ${basic39.pdfPages}`,
     idealFor:
       "Confirm a Chinese supplier is a real registered company, check exact Chinese name/address, legal rep, active status, and factory vs. trading scope.",
@@ -37,7 +43,8 @@ const FOUR_TIERS = [
     name: risk89.name,
     shortName: "Risk Screening",
     amountUsdCents: risk89.amountUsdCents,
-    stageTag: "Tier 2 · Before Paying a Deposit",
+    stageTag: "Stage 2 · Comparing Quotes & Before Sampling",
+    recommendedStage: "Before paying sample fees or trial orders — screen lawsuits, blacklists & abnormalities",
     delivery: `${risk89.delivery} · ${risk89.pdfPages}`,
     idealFor:
       "Check lawsuits (plaintiff vs. defendant), court enforcements, dishonest debtor flags, shareholder changes, penalties & abnormalities before wiring funds.",
@@ -51,7 +58,8 @@ const FOUR_TIERS = [
     name: "Factory & Footprint Audit",
     shortName: "Footprint Audit",
     amountUsdCents: identity149.amountUsdCents,
-    stageTag: "Tier 3 · Storefront & Scope Match",
+    stageTag: "Stage 3 · Before First Production Deposit",
+    recommendedStage: "Before wiring your first production deposit — verify Alibaba/website vs. official registry",
     delivery: `${identity149.delivery} · 9-page PDF`,
     idealFor:
       "Cross-check Alibaba storefront / official website claims against official Chinese registry, contact consistency, import/export fields, and risk verdict.",
@@ -65,7 +73,8 @@ const FOUR_TIERS = [
     name: decision249.name,
     shortName: "Decision Review",
     amountUsdCents: decision249.amountUsdCents,
-    stageTag: "Tier 4 · Large OEM / $15k+ Orders",
+    stageTag: "Stage 4 · Custom Tooling / Final OEM Decision",
+    recommendedStage: "Before custom molds, OEM contracts, or final supplier selection — full go/no-go due diligence",
     delivery: `${decision249.delivery} · 14-page PDF`,
     idealFor:
       "Full pre-deposit due diligence: related shell-company trace, chattel mortgages, insured headcount, domestic ISO/patent status, social pulse & RFQ advice.",
@@ -80,7 +89,7 @@ const BUNDLE_SAVINGS_CENTS = decision249.amountUsdCents * 3 - decisionBundle499.
 
 export function HumanVerificationPackages({
   heading = "Four Verification Tiers — Pay Directly & Start in Minutes",
-  subtitle = "100% independent buyer-side desk research across official Chinese public registries. Click Pay on any tier to create a secure Stripe Checkout link instantly — no account required.",
+  subtitle = "100% independent buyer-side desk research across official Chinese public registries. Select how many suppliers you want to verify (1–5) to see instant multi-supplier bundle discounts.",
   eyebrow,
   inPageAnchor = false,
 }: {
@@ -89,6 +98,8 @@ export function HumanVerificationPackages({
   eyebrow?: string;
   inPageAnchor?: boolean;
 }) {
+  const [supplierCount, setSupplierCount] = useState<SupplierQuantity>(1);
+
   function handleSelectInPage(code: string) {
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("gocnscout:select-service", { detail: { query: code } }));
@@ -107,10 +118,58 @@ export function HumanVerificationPackages({
         <p className="mt-2 text-sm md:text-base text-slate-600 leading-relaxed">{subtitle}</p>
       </div>
 
-      {/* 4 Single-Supplier Tiers */}
-      <div className="mt-10 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+      {/* Supplier Quantity Selector (1-5 Suppliers) */}
+      <div className="mt-8 flex flex-col items-center gap-3">
+        <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
+          How many Chinese suppliers do you want to verify?
+        </span>
+        <div
+          role="group"
+          aria-label="Number of suppliers to verify"
+          className="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-100/90 p-1.5 shadow-xs"
+        >
+          {SUPPLIER_QUANTITY_OPTIONS.map((qty) => {
+            const active = supplierCount === qty;
+            return (
+              <button
+                key={qty}
+                type="button"
+                onClick={() => setSupplierCount(qty)}
+                aria-pressed={active}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition-all cursor-pointer ${
+                  active
+                    ? "bg-teal-600 text-white shadow-sm"
+                    : "text-slate-700 hover:bg-white hover:text-slate-950"
+                }`}
+              >
+                <span>
+                  {qty} {qty === 1 ? "Supplier" : "Suppliers"}
+                </span>
+                {qty > 1 && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                      active ? "bg-teal-500/40 text-white" : "bg-teal-50 text-teal-700"
+                    }`}
+                  >
+                    Bundle
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-slate-500">
+          {supplierCount === 1
+            ? "Need to compare 2–5 shortlisted factories? Select 2–5 above for automatic multi-supplier bundle savings."
+            : `Showing bundle pricing for ${supplierCount} suppliers. You can submit all ${supplierCount} now or send remaining supplier names later by email/WhatsApp.`}
+        </p>
+      </div>
+
+      {/* 4 Verification Tiers */}
+      <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
         {FOUR_TIERS.map((tier) => {
-          const checkoutHref = `/api/manual-review/checkout?package=${tier.code}`;
+          const pricing = getTieredVerificationPrice(tier.code as TieredVerificationCode, supplierCount);
+          const checkoutHref = `/api/manual-review/checkout?package=${tier.code}&count=${supplierCount}`;
           const inquiryHref = inPageAnchor ? "#human-review" : `/pricing?service=${tier.code}#human-review`;
 
           return (
@@ -132,13 +191,37 @@ export function HumanVerificationPackages({
                 <p className="text-[11px] text-slate-500">{tier.delivery}</p>
               </CardHeader>
               <CardContent className="flex flex-1 flex-col">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-3xl font-black tracking-tight text-slate-950">
-                    {formatUsd(tier.amountUsdCents)}
-                  </span>
-                  <span className="text-[11px] text-slate-500">/ supplier · PDF</span>
+                <div className="space-y-1">
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <span className="text-3xl font-black tracking-tight text-slate-950">
+                      {formatUsd(pricing.totalUsdCents)}
+                    </span>
+                    {supplierCount > 1 ? (
+                      <>
+                        <span className="text-xs font-semibold text-slate-400 line-through">
+                          {formatUsd(pricing.regularUsdCents)}
+                        </span>
+                        <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">
+                          Save {formatUsd(pricing.savingsUsdCents)}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-[11px] text-slate-500">/ supplier · PDF</span>
+                    )}
+                  </div>
+                  {supplierCount > 1 && (
+                    <div className="text-[11px] font-medium text-slate-500">
+                      {supplierCount} suppliers · ~{formatUsd(pricing.unitUsdCents)} / supplier · PDF each
+                    </div>
+                  )}
                 </div>
-                <p className="mt-2.5 rounded-lg bg-slate-50 border border-slate-100 p-2.5 text-xs leading-relaxed text-slate-700">
+                <div className="mt-3 rounded-lg bg-teal-50/70 border border-teal-100 px-2.5 py-2 text-[11px] leading-snug text-teal-950">
+                  <span className="font-extrabold uppercase tracking-wider text-[10px] text-teal-700 block mb-0.5">
+                    Recommended stage
+                  </span>
+                  {tier.recommendedStage}
+                </div>
+                <p className="mt-2 rounded-lg bg-slate-50 border border-slate-100 p-2.5 text-xs leading-relaxed text-slate-700">
                   {tier.idealFor}
                 </p>
 
@@ -158,14 +241,16 @@ export function HumanVerificationPackages({
                 <div className="mt-5 space-y-2">
                   <a
                     href={checkoutHref}
-                    className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold transition-colors ${
+                    className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold transition-colors shadow-sm ${
                       tier.popular
-                        ? "bg-teal-600 !text-white hover:bg-teal-700 shadow-sm"
-                        : "bg-slate-900 !text-white hover:bg-slate-800"
+                        ? "bg-teal-600 !text-white hover:bg-teal-700"
+                        : "bg-teal-600/95 !text-white hover:bg-teal-700"
                     }`}
                   >
                     <CreditCard className="h-3.5 w-3.5" />
-                    Pay {formatUsd(tier.amountUsdCents)} &amp; Start Now
+                    {supplierCount === 1
+                      ? `Pay ${formatUsd(pricing.totalUsdCents)} & Start Now`
+                      : `Pay ${formatUsd(pricing.totalUsdCents)} (${supplierCount} Suppliers)`}
                   </a>
 
                   {inPageAnchor ? (

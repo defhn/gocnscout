@@ -20,9 +20,9 @@ export function ManualReviewForm({ reviewId, supplierUrl, supplierSlots }: Manua
     setMessage("");
 
     const form = new FormData(event.currentTarget);
-    const additionalSupplierUrls = [form.get("supplierUrl2"), form.get("supplierUrl3")]
-      .map((value) => String(value || "").trim())
-      .filter(Boolean);
+    const additionalSupplierUrls = Array.from({ length: Math.max(0, supplierSlots - 1) }, (_, idx) =>
+      String(form.get(`supplierUrl${idx + 2}`) || "").trim(),
+    ).filter(Boolean);
 
     try {
       const response = await fetch(`/api/manual-review/${reviewId}/submit`, {
@@ -60,25 +60,39 @@ export function ManualReviewForm({ reviewId, supplierUrl, supplierSlots }: Manua
   return (
     <form onSubmit={onSubmit} className="space-y-5">
       <div className="grid gap-4 md:grid-cols-2">
-        <Field name="buyerName" label="Your name" required />
-        <Field name="buyerEmail" label="Email for delivery" type="email" required />
-        <Field name="companyName" label="Your company" />
-        <Field name="destinationMarket" label="Destination market" placeholder="United States, EU, Singapore..." required />
+        <Field name="buyerName" label="Your name *" required />
+        <Field name="buyerEmail" label="Email for delivery *" type="email" required />
+        <Field name="companyName" label="Your company (optional)" />
+        <Field name="destinationMarket" label="Destination market (optional)" placeholder="United States, EU, Singapore..." />
       </div>
 
-      <Field name="supplierUrl" label="Supplier URL" defaultValue={supplierUrl} required />
+      <Field
+        name="supplierUrl"
+        label={supplierSlots > 1 ? "Supplier #1 — Name / Alibaba link / Website (optional)" : "Supplier Name / Alibaba link / Website (optional)"}
+        defaultValue={supplierUrl}
+        placeholder="Optional: paste Chinese/English company name, USCC, or Alibaba URL"
+      />
 
       {supplierSlots > 1 ? (
         <div className="grid gap-4 md:grid-cols-2">
-          <Field name="supplierUrl2" label="Second supplier URL" />
-          <Field name="supplierUrl3" label="Third supplier URL" />
+          {Array.from({ length: supplierSlots - 1 }, (_, idx) => {
+            const slot = idx + 2;
+            return (
+              <Field
+                key={`supplierUrl${slot}`}
+                name={`supplierUrl${slot}`}
+                label={`Supplier #${slot} — Name / URL (optional)`}
+                placeholder="Optional: fill now or send later via email/WhatsApp"
+              />
+            );
+          })}
         </div>
       ) : null}
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Field name="targetProduct" label="Target product" placeholder="Example: vitamin C serum, pet carrier, LED lamp" required />
-        <Field name="procurementStage" label="Procurement stage" placeholder="Before sample order, comparing quotes, before deposit..." required />
-        <Field name="estimatedOrderValue" label="Estimated order value" placeholder="Optional, e.g. $3,000 first order" />
+        <Field name="targetProduct" label="Target product (optional)" placeholder="Example: magnetic tile toys, LED lamp" />
+        <Field name="procurementStage" label="Procurement stage (optional)" placeholder="Comparing quotes, before sample, before deposit..." />
+        <Field name="estimatedOrderValue" label="Estimated order value (optional)" placeholder="Optional, e.g. $3,000 first order" />
       </div>
 
       <label className="block">

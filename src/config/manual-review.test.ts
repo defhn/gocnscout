@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { getManualReviewPackage, MANUAL_REVIEW_COMPARISON_ROWS, MANUAL_REVIEW_PACKAGES, SINGLE_SUPPLIER_MANUAL_REVIEW_PACKAGES } from "./manual-review";
+import {
+  getManualReviewPackage,
+  getTieredVerificationPrice,
+  inferSupplierSlotsFromAmount,
+  MANUAL_REVIEW_COMPARISON_ROWS,
+  MANUAL_REVIEW_PACKAGES,
+  SINGLE_SUPPLIER_MANUAL_REVIEW_PACKAGES,
+} from "./manual-review";
 
 describe("manual review packages", () => {
   it("defines two single-supplier offers and two three-supplier bundles", () => {
@@ -101,5 +108,34 @@ describe("manual review packages", () => {
     expect(socialRow?.decision).toContain("Xiaohongshu");
     expect(socialRow?.decision).toContain("Douyin");
     expect(socialRow?.decision).toContain("Zhihu");
+  });
+
+  it("calculates tiered 1-5 supplier pricing and infers supplier slots from paid amount", () => {
+    expect(getTieredVerificationPrice("BASIC_IDENTITY_39", 2)).toMatchObject({
+      count: 2,
+      totalUsdCents: 6900,
+      savingsUsdCents: 900,
+    });
+    expect(getTieredVerificationPrice("RISK_SCREENING_89", 5)).toMatchObject({
+      count: 5,
+      totalUsdCents: 34900,
+      savingsUsdCents: 9600,
+    });
+    expect(getTieredVerificationPrice("IDENTITY_SINGLE", 2)).toMatchObject({
+      count: 2,
+      totalUsdCents: 26900,
+      savingsUsdCents: 2900,
+    });
+    expect(getTieredVerificationPrice("DECISION_SINGLE", 2)).toMatchObject({
+      count: 2,
+      totalUsdCents: 39900,
+      savingsUsdCents: 9900,
+    });
+    expect(getTieredVerificationPrice("DECISION_SINGLE", 4).totalUsdCents).toBe(59900);
+    expect(getTieredVerificationPrice("DECISION_SINGLE", 5).totalUsdCents).toBe(69900);
+
+    expect(inferSupplierSlotsFromAmount("IDENTITY_SINGLE", 26900)).toBe(2);
+    expect(inferSupplierSlotsFromAmount("DECISION_SINGLE", 69900)).toBe(5);
+    expect(inferSupplierSlotsFromAmount("DECISION_BUNDLE", 49900)).toBe(3);
   });
 });

@@ -3,7 +3,7 @@ import { Breadcrumbs } from "@/components/layout/breadcrumb";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { WHATSAPP_URL } from "@/config/community";
-import { getQuickCheckPackage } from "@/config/manual-review";
+import { getQuickCheckPackage, normalizeSupplierQuantity } from "@/config/manual-review";
 import { createMetadata } from "@/config/seo";
 import { formatUsd } from "@/lib/utils";
 import { stripe } from "@/server/stripe";
@@ -27,6 +27,7 @@ export default async function QuickCheckOrderPage({
   let customerName = "";
   let paidAmountCents = 0;
   let supplierHint = "";
+  let supplierCount = 1;
   let verified = false;
 
   if (sessionId && sessionId.startsWith("cs_")) {
@@ -38,6 +39,7 @@ export default async function QuickCheckOrderPage({
         customerName = session.customer_details?.name || "";
         paidAmountCents = session.amount_total ?? pkg?.amountUsdCents ?? 0;
         supplierHint = session.metadata?.supplierHint || "";
+        supplierCount = normalizeSupplierQuantity(session.metadata?.supplierCount);
         verified = Boolean(pkg);
       }
     } catch {
@@ -80,7 +82,10 @@ export default async function QuickCheckOrderPage({
               <div className="text-xs font-bold uppercase tracking-wider text-teal-700">
                 Payment Confirmed · {formatUsd(paidAmountCents)}
               </div>
-              <h1 className="text-2xl font-extrabold text-slate-950">{pkg.name}</h1>
+              <h1 className="text-2xl font-extrabold text-slate-950">
+                {pkg.name}
+                {supplierCount > 1 ? ` (${supplierCount} Suppliers)` : ""}
+              </h1>
               <p className="mt-1 text-xs text-slate-500 flex items-center gap-1.5">
                 <Clock className="h-3.5 w-3.5 text-teal-600" />
                 {pkg.delivery} · {pkg.pdfPages} · 100% confidential (we never contact the supplier)
@@ -114,8 +119,14 @@ export default async function QuickCheckOrderPage({
             <form action="/api/manual-review/order/submit" method="post" className="grid gap-4">
               <input type="hidden" name="sessionId" value={sessionId} />
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
-                <strong>Final step:</strong> Enter the Chinese supplier name (English or Chinese), Alibaba storefront
-                link, or website below so our analyst can start your <strong>{pkg.name}</strong> immediately.
+                <strong>Final step:</strong> Enter the Chinese supplier names (English or Chinese), Alibaba storefront
+                links, or websites below so our analyst can start your{" "}
+                <strong>
+                  {pkg.name}
+                  {supplierCount > 1 ? ` (${supplierCount} Suppliers)` : ""}
+                </strong>{" "}
+                immediately. <strong>All supplier fields below are optional</strong> — fill in what you have now, or
+                leave blank and email/WhatsApp us the rest anytime.
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -129,15 +140,24 @@ export default async function QuickCheckOrderPage({
                 </label>
               </div>
 
-              <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
-                Chinese Supplier Name / Alibaba Storefront / Website URL *
-                <Input
-                  name="supplierTarget"
-                  defaultValue={supplierHint}
-                  placeholder="Paste company name (English/Chinese), 18-digit USCC, or Alibaba URL"
-                  required
-                />
-              </label>
+              <div className="grid gap-3">
+                {Array.from({ length: supplierCount }, (_, idx) => {
+                  const slot = idx + 1;
+                  const fieldName = slot === 1 ? "supplierTarget" : `supplierTarget${slot}`;
+                  return (
+                    <label key={fieldName} className="grid gap-1.5 text-xs font-semibold text-slate-700">
+                      {supplierCount > 1
+                        ? `Supplier #${slot} — Name / Alibaba Storefront / Website (Optional)`
+                        : "Chinese Supplier Name / Alibaba Storefront / Website URL (Optional)"}
+                      <Input
+                        name={fieldName}
+                        defaultValue={slot === 1 ? supplierHint : ""}
+                        placeholder="Optional: paste company name (English/Chinese), 18-digit USCC, or Alibaba URL"
+                      />
+                    </label>
+                  );
+                })}
+              </div>
 
               <label className="grid gap-1.5 text-xs font-semibold text-slate-700">
                 Specific Questions or Payment Account Name (Optional)
